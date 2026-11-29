@@ -4,9 +4,9 @@ import tempfile
 from pathlib import Path
 from fastapi import FastAPI, UploadFile, File, HTTPException
 
-from app.services.model_adapter import RealModelAdapter
-from app.services.raster_service import inspect_raster
 
+from app.services.raster_service import inspect_raster
+from app.services.model_adapter_3dcnn import RGB3DCNNModelAdapter
 
 app = FastAPI(
     title="TerraSpectra API",
@@ -14,7 +14,7 @@ app = FastAPI(
     version="1.0.0"
 )
 
-model_adapter = RealModelAdapter()
+model_adapter = RGB3DCNNModelAdapter()
 
 
 @app.get("/")
