@@ -1,12 +1,13 @@
 
 function Sidebar({ activeTab, onNavigate }) {
   const menuItems = [
-    'Overview',
-    'GIS Map',
-    'Analytics',
-    'Historical Data',
-    'Settings',
-  ]
+  'Overview',
+  'GIS Map',
+  'Analytics',
+  'AI Disease Detection',
+  'Historical Data',
+  'Settings',
+]
 
   return (
     <aside className="sidebar">

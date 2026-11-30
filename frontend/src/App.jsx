@@ -3,7 +3,7 @@ import './App.css'
 import { useEffect, useMemo, useState } from 'react'
 import FarmSummary from './components/FarmSummary'
 import ChemicalAnomalies from './components/ChemicalAnomalies'
-
+import ImagePrediction from './components/ImagePrediction'
 import HeatmapMap from './components/HeatmapMap'
 import Sidebar from './components/Sidebar'
 import Header from './components/Header'
@@ -217,7 +217,18 @@ useEffect(() => {
     <ForecastChart zones={filteredZones} />
   </>
 )}
+{activeTab === 'AI Disease Detection' && (
+  <>
+    <div className="page-heading">
+      <div>
+        <h1>AI Disease Detection</h1>
+        <p>Upload a crop image for AI-powered disease classification</p>
+      </div>
+    </div>
 
+    <ImagePrediction />
+  </>
+)}
 {activeTab === 'Historical Data' && (
   <div className="page-heading">
     <div>

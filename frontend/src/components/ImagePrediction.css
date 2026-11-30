@@ -1,0 +1,303 @@
+
+/* Main layout */
+.prediction-container {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  margin-top: 24px;
+  align-items: start;
+}
+
+/* Upload and result cards */
+.prediction-upload-card,
+.prediction-result-card {
+  background-color: #172338;
+  border: 1px solid #293950;
+  border-radius: 12px;
+  padding: 24px;
+  min-width: 0;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.prediction-upload-card h2,
+.prediction-result-card h2 {
+  margin: 0 0 10px;
+  font-size: 20px;
+  font-weight: 600;
+  color: #f8fafc;
+}
+
+.prediction-upload-card > p {
+  color: #94a3b8;
+  font-size: 14px;
+  line-height: 1.6;
+  margin-bottom: 20px;
+}
+
+/* File input */
+.prediction-upload-card input[type="file"] {
+  display: block;
+  width: 100%;
+  padding: 14px;
+  border: 1px dashed #475569;
+  border-radius: 8px;
+  background-color: #0f172a;
+  color: #cbd5e1;
+  font-size: 13px;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.prediction-upload-card input[type="file"]::file-selector-button {
+  background-color: #293950;
+  color: #f8fafc;
+  border: none;
+  border-radius: 6px;
+  padding: 9px 13px;
+  margin-right: 12px;
+  cursor: pointer;
+  font-weight: 500;
+}
+
+/* Image preview */
+.prediction-preview {
+  margin-top: 20px;
+  width: 100%;
+  height: 260px;
+  overflow: hidden;
+  border-radius: 10px;
+  background-color: #0f172a;
+  border: 1px solid #293950;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  
+}
+
+.prediction-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* Predict button */
+.prediction-upload-card button {
+  width: 100%;
+  margin-top: 20px;
+  padding: 13px 18px;
+  border-radius: 8px;
+  background-color: #16a34a;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.prediction-upload-card button:hover:not(:disabled) {
+  background-color: #15803d;
+  transform: translateY(-1px);
+}
+
+.prediction-upload-card button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Prediction result */
+.prediction-result-card h3:first-of-type {
+  margin: 20px 0 8px;
+  color: #4ade80;
+  font-size: 25px;
+  font-weight: 700;
+}
+
+.prediction-result-card > p {
+  color: #cbd5e1;
+  font-size: 14px;
+}
+
+/* Class probabilities */
+.prediction-result-card h3:not(:first-of-type) {
+  margin: 28px 0 16px;
+  color: #f8fafc;
+  font-size: 16px;
+}
+
+.probability-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 0;
+  border-bottom: 1px solid #293950;
+  color: #cbd5e1;
+  font-size: 14px;
+}
+
+.probability-item {
+  padding: 12px 0;
+  border-bottom: 1px solid #293950;
+}
+
+.probability-item .probability-row {
+  padding: 0 0 9px;
+  border-bottom: none;
+}
+
+.probability-track {
+  width: 100%;
+  height: 8px;
+  background-color: #293950;
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+.probability-fill {
+  height: 100%;
+  background-color: #22c55e;
+  border-radius: 20px;
+  transition: width 0.5s ease;
+}
+
+.dashboard.light .probability-item {
+  border-color: #e2e8f0;
+}
+
+.dashboard.light .probability-track {
+  background-color: #e2e8f0;
+}
+
+.probability-row strong {
+  color: #f8fafc;
+  font-variant-numeric: tabular-nums;
+}
+
+.prediction-result-card .prediction-model {
+  margin-top: 20px;
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+/* Error message */
+.prediction-error {
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: 8px;
+  background-color: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  color: #fca5a5;
+  font-size: 13px;
+}
+
+/* Light theme */
+.dashboard.light .prediction-upload-card,
+.dashboard.light .prediction-result-card {
+  background-color: #ffffff;
+  border-color: #e2e8f0;
+}
+
+.dashboard.light .prediction-upload-card h2,
+.dashboard.light .prediction-result-card h2,
+.dashboard.light .prediction-result-card h3:not(:first-of-type) {
+  color: #1e293b;
+}
+
+.dashboard.light .prediction-upload-card > p,
+.dashboard.light .prediction-result-card > p {
+  color: #64748b;
+}
+
+.dashboard.light .prediction-upload-card input[type="file"] {
+  background-color: #f8fafc;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+
+.dashboard.light .prediction-upload-card input[type="file"]::file-selector-button {
+  background-color: #e2e8f0;
+  color: #1e293b;
+}
+
+.dashboard.light .prediction-preview {
+  background-color: #f8fafc;
+  border-color: #e2e8f0;
+}
+
+.dashboard.light .probability-row {
+  color: #475569;
+  border-color: #e2e8f0;
+}
+
+.dashboard.light .probability-row strong {
+  color: #1e293b;
+}
+
+.dashboard.light .prediction-result-card .prediction-model {
+  color: #64748b;
+}
+
+/* Responsive layout */
+@media (max-width: 900px) {
+  .prediction-container {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .prediction-upload-card,
+  .prediction-result-card {
+    padding: 18px;
+  }
+
+  .prediction-preview {
+    height: 210px;
+  }
+}
+
+/* Remove image button */
+.prediction-preview {
+  position: relative;
+}
+
+.prediction-preview button {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: auto;
+  margin: 0;
+  padding: 8px 12px;
+  background-color: rgba(239, 68, 68, 0.9);
+  color: #ffffff;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  z-index: 2;
+}
+
+.prediction-preview button:hover {
+  background-color: #dc2626;
+}
+
+.dashboard.light .prediction-preview button {
+  background-color: #dc2626;
+  color: #ffffff;
+}
+
+.prediction-spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 9px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #ffffff;
+  border-radius: 50%;
+  vertical-align: middle;
+  animation: prediction-spin 0.7s linear infinite;
+}
+
+@keyframes prediction-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
