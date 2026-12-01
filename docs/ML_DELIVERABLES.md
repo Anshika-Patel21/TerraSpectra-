@@ -694,3 +694,55 @@ Potential future improvements include:
 - Comparing RGB and hyperspectral approaches under a consistent experimental setup.
 
 **Final Project Status:** The RGB-based MobileNetV2 baseline, experimental 3D-CNN and DeiT-Tiny comparison have been implemented and evaluated. True hyperspectral data processing and validation remain future work.
+
+---
+
+## 14. API Sample Dataset Preparation and Inference Evaluation
+
+A sample dataset containing 40 grapevine leaf images was prepared for API integration testing.
+
+### 14.1 Sample Dataset
+
+- Total images: 40
+- Classes: Black rot, Esca, Healthy and Leaf blight
+- Images per class: 10
+- Source: Existing held-out test partition (`splits_final/test.csv`)
+- Selection: First 10 filenames per class in sorted order
+
+The sample images were copied into `api_test_dataset_40/images/`. The original dataset was not modified.
+
+**Important:** These 40 images are a subset of the existing 336-image test set. They do not represent a separate independent test dataset.
+
+### 14.2 Inference Evaluation
+
+The trained RGB 3D-CNN checkpoint was used to generate predictions for the 40 images.
+
+| Metric | Result |
+|---|---:|
+| Total images | 40 |
+| Correct predictions | 33 |
+| Incorrect predictions | 7 |
+| Sample accuracy | 82.50% |
+
+### 14.3 Class-wise Results
+
+| Class | Correct | Total | Accuracy |
+|---|---:|---:|---:|
+| Black rot | 9 | 10 | 90% |
+| Esca | 8 | 10 | 80% |
+| Healthy | 9 | 10 | 90% |
+| Leaf blight | 7 | 10 | 70% |
+
+### 14.4 Scripts and Output
+
+| File | Purpose |
+|---|---|
+| `src/prepare_api_test_dataset.py` | Prepares the 40-image sample dataset |
+| `src/evaluate_api_test_dataset.py` | Runs model inference and evaluates predictions |
+| `reports/api_test_dataset_40_predictions.csv` | Stores actual classes, predictions and confidence scores |
+
+### 14.5 Interpretation and Scope
+
+The 82.50% result is specific to this 40-image sample. It does not replace the official 336-image test evaluation, where the RGB 3D-CNN achieved 88.10% accuracy.
+
+This evaluation demonstrates local model inference on the sample images. It does not establish that the FastAPI endpoint has been tested or validated. Endpoint integration, API response validation and performance testing remain separate team activities.

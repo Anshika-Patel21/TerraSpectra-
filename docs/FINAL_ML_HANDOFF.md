@@ -116,7 +116,7 @@ The ML implementation and documentation updates are maintained on the `nainesh` 
 
 The latest documented commit before this handoff update is:
 
-`1b2a5ec` – Document DeiT dependencies and complete ML deliverables.
+`c114259 ` – Document model comparison and experimental learnings.
 
 The `main` branch is intentionally unchanged at this stage.
 
@@ -125,3 +125,39 @@ The `main` branch is intentionally unchanged at this stage.
 The core ML implementation, model comparison, evaluation, inference and documentation work has been completed and pushed to the `nainesh` branch.
 
 The remaining handoff activities concern team-side checkpoint access verification and confirmation of the dataset scope.
+---
+
+## 10. API Sample Inference Evidence
+
+A 40-image sample was prepared from the existing held-out test partition for the API integration workflow.
+
+### Sample Evaluation Results
+
+| Class | Correct | Total | Accuracy |
+|---|---:|---:|---:|
+| Black rot | 9 | 10 | 90% |
+| Esca | 8 | 10 | 80% |
+| Healthy | 9 | 10 | 90% |
+| Leaf blight | 7 | 10 | 70% |
+| **Overall** | **33** | **40** | **82.50%** |
+
+### Evidence Files
+
+- Dataset preparation: `src/prepare_api_test_dataset.py`
+- Inference evaluation: `src/evaluate_api_test_dataset.py`
+- Prediction output: `reports/api_test_dataset_40_predictions.csv`
+- Sample dataset archive: `api_test_dataset_40.zip`
+
+### Important Evaluation Notes
+
+- The 40 images are a subset of the existing 336-image held-out test partition.
+- This is a sample inference check, not an independent test evaluation.
+- The official RGB 3D-CNN test accuracy remains 88.10%.
+- The evaluation was performed locally using the trained model checkpoint.
+- FastAPI endpoint integration and API response validation have not been established by this local evaluation.
+
+### Remaining Team Verification
+
+- [ ] Alphia confirms successful loading of the model checkpoint.
+- [ ] Alphia validates predictions through the actual FastAPI endpoint.
+- [ ] Team confirms the RGB dataset scope and associated limitations.
