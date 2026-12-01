@@ -50,6 +50,22 @@ class TestRasterService(unittest.TestCase):
 
         self.assertEqual(metadata["crs"], "EPSG:4326")
 
+    def test_raster_bounds(self):
+        metadata = inspect_raster(str(self.raster_path))
+
+        self.assertEqual(metadata["bounds"]["left"], 0)
+        self.assertEqual(metadata["bounds"]["bottom"], 0)
+        self.assertEqual(metadata["bounds"]["right"], 20)
+        self.assertEqual(metadata["bounds"]["top"], 10)
+
+    def test_raster_transform(self):
+        metadata = inspect_raster(str(self.raster_path))
+
+        self.assertEqual(
+            metadata["transform"],
+            [2, 0, 0, 0, -2, 10]
+        )
+
     def test_missing_file(self):
         with self.assertRaises(FileNotFoundError):
             inspect_raster("missing_raster.tif")
