@@ -30,20 +30,11 @@ useEffect(() => {
 }, [riskFilter])
   const [selectedZone, setSelectedZone] = useState(null)
   const [activeTab, setActiveTab] = useState('Overview')
-  const [showDataLabels, setShowDataLabels] = useState(() => {
-  return localStorage.getItem('terraSpectraShowDataLabels') !== 'false'
-})
 
   const [theme, setTheme] = useState(() => {
   return localStorage.getItem('terraSpectraTheme') || 'dark'
 })
 
-useEffect(() => {
-  localStorage.setItem(
-    'terraSpectraShowDataLabels',
-    String(showDataLabels)
-  )
-}, [showDataLabels])
 useEffect(() => {
   localStorage.setItem('terraSpectraTheme', theme)
 }, [theme])
@@ -60,16 +51,17 @@ useEffect(() => {
     }
   }, [riskFilter])
 
-  useEffect(() => {
-    if (
-      selectedZone &&
-      !filteredZones.features.some(
-        (feature) => feature.properties.id === selectedZone.id
-      )
-    ) {
-      setSelectedZone(null)
-    }
-  }, [filteredZones, selectedZone])
+  const handleRiskFilterChange = (risk) => {
+  setRiskFilter(risk)
+
+  if (
+    selectedZone &&
+    risk !== 'All' &&
+    selectedZone.risk !== risk
+  ) {
+    setSelectedZone(null)
+  }
+}
 
   return (
     <div className={`dashboard ${theme}`}>
@@ -90,9 +82,7 @@ useEffect(() => {
               <p>Hyperspectral Crop Monitoring & Risk Analysis</p>
             </div>
 
-             {showDataLabels && (
-  <span className="demo-label">SAMPLE MAP</span>
-)}
+             <span className="demo-label">SAMPLE MAP</span>
           </div>
 
           <div className="metrics-grid">
@@ -126,9 +116,7 @@ useEffect(() => {
                 <p>Pixel-level crop risk visualization</p>
               </div>
 
-              {showDataLabels && (
-                <span className="demo-label">SAMPLE MAP</span>
-        )}
+              <span className="demo-label">SAMPLE MAP</span>
             </div>
 
             <div className="risk-filter-controls">
@@ -138,7 +126,7 @@ useEffect(() => {
                 <button
                   key={risk}
                   className={riskFilter === risk ? 'active' : ''}
-                  onClick={() => setRiskFilter(risk)}
+                  onClick={() => handleRiskFilterChange(risk)}
                 >
                   {risk}
                 </button>
@@ -170,9 +158,7 @@ useEffect(() => {
         <h1>Geospatial Risk Map</h1>
         <p>Explore crop risk across monitored farm zones</p>
       </div>
-      {showDataLabels && (
-  <span className="demo-label">SAMPLE MAP</span>
-)}
+      <span className="demo-label">SAMPLE MAP</span>
     </div>
 
     <div className="risk-filter-controls">
@@ -204,9 +190,7 @@ useEffect(() => {
         <h1>Farm Analytics</h1>
         <p>Risk distribution and spectral anomaly indicators</p>
       </div>
-      {showDataLabels && (
-  <span className="demo-label">SAMPLE MAP</span>
-)}
+      <span className="demo-label">SAMPLE MAP</span>
     </div>
 
     <FarmSummary />
@@ -325,20 +309,15 @@ useEffect(() => {
         </div>
 
        <div className="settings-row">
-         <div>
-           <h3>Data Labels</h3>
-             <p>Show or hide synthetic data indicators</p>
-         </div>
+  <div>
+    <h3>Data Labels</h3>
+    <p>Synthetic data indicators remain visible for transparency</p>
+  </div>
 
-         <label className="settings-toggle">
-           <input
-             type="checkbox"
-             checked={showDataLabels}
-             onChange={(e) => setShowDataLabels(e.target.checked)}
-           />
-           <span>{showDataLabels ? 'Visible' : 'Hidden'}</span>
-         </label>
-       </div>
+  <span className="settings-status">
+    Always Visible
+  </span>
+</div>
       </section>
 
       <section className="settings-card">
@@ -359,9 +338,7 @@ useEffect(() => {
 
         <div className="settings-row">
           <h3>Data Mode</h3>
-          {showDataLabels && (
-  <span className="demo-label">SAMPLE MAP</span>
-)}
+          <span className="demo-label">SAMPLE MAP</span>
         </div>
       </section>
 

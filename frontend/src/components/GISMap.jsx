@@ -10,7 +10,6 @@ import {
 } from 'react-leaflet'
 
 import L from 'leaflet'
-import { farmZones } from '../data/farmZones'
 
 const riskColors = {
   Low: '#4ade80',
