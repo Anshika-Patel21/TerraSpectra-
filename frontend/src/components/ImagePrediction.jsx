@@ -88,7 +88,7 @@ const handleRemoveImage = () => {
              <img src={preview} alt="Selected crop" />
          
              <button type="button" onClick={handleRemoveImage}>
-               Remove ImageS
+               Remove Image
              </button>
            </div>
         )}
