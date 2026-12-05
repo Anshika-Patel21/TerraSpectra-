@@ -1,3 +1,4 @@
+
 import unittest
 import tempfile
 import numpy as np
@@ -49,6 +50,7 @@ class TestRasterService(unittest.TestCase):
         metadata = inspect_raster(str(self.raster_path))
 
         self.assertEqual(metadata["crs"], "EPSG:4326")
+        self.assertTrue(metadata["has_georeferencing"])
 
     def test_raster_bounds(self):
         metadata = inspect_raster(str(self.raster_path))
@@ -76,7 +78,22 @@ class TestRasterService(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             inspect_raster(str(invalid_path))
+    def test_raster_without_crs(self):
 
-
+     raster_path = Path(self.temp_dir.name) / "no_crs.tif"
+     with rasterio.open(
+            raster_path,
+            "w",
+            driver="GTiff",
+            width=10,
+            height=5,
+            count=1,
+            dtype="uint8",
+            transform=from_origin(0, 10, 2, 2)
+            ) as dst:
+         dst.write(np.ones((5, 10), dtype="uint8"), 1)
+         metadata = inspect_raster(str(raster_path))
+         self.assertIsNone(metadata["crs"])
+         self.assertFalse(metadata["has_georeferencing"])        
 if __name__ == "__main__":
     unittest.main()

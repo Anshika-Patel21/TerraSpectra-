@@ -19,6 +19,7 @@ def inspect_raster(file_path: str):
                 "height": src.height,
                 "band_count": src.count,
                 "crs": str(src.crs) if src.crs else None,
+                "has_georeferencing": src.crs is not None,
 
                 "resolution": {
                     "x": abs(src.transform.a),
