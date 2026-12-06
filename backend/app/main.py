@@ -1,6 +1,6 @@
 import os
 import tempfile
-
+from fastapi.middleware.cors import CORSMiddleware
 from pathlib import Path
 from fastapi import FastAPI, UploadFile, File, HTTPException
 
@@ -13,7 +13,13 @@ app = FastAPI(
     description="Backend service for grapevine disease detection",
     version="1.0.0"
 )
-
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 model_adapter = RGB3DCNNModelAdapter()
 
 

@@ -1,28 +1,35 @@
+import { farmZones } from './farmZones'
+import { farmSummary } from './riskData'
+
+const zones = farmZones.features
+
+const riskDistribution = ['Low', 'Medium', 'High'].map((risk) => {
+  const matchingZones = zones.filter(
+    (zone) => zone.properties.risk === risk
+  )
+
+  return {
+    risk,
+    zones: matchingZones.length,
+    area: matchingZones.reduce(
+      (sum, zone) => sum + zone.properties.area,
+      0
+    ),
+  }
+})
+
+const lowRiskArea = riskDistribution.find(
+  (item) => item.risk === 'Low'
+).area
 
 export const farmAnalytics = {
   dataType: 'SYNTHETIC DEMO DATA',
 
-  totalArea: 1000,
+  totalArea: farmSummary.totalArea,
 
-  lowRiskArea: 350,
+  lowRiskArea,
 
-  mediumHighRiskArea: 650,
+  mediumHighRiskArea: farmSummary.totalArea - lowRiskArea,
 
-  riskDistribution: [
-    {
-      risk: 'Low',
-      zones: 6,
-      area: 350,
-    },
-    {
-      risk: 'Medium',
-      zones: 4,
-      area: 605,
-    },
-    {
-      risk: 'High',
-      zones: 2,
-      area: 45,
-    },
-  ],
+  riskDistribution,
 }

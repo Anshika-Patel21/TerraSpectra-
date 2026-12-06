@@ -1429,3 +1429,14 @@
   background: #f8fafc;
   border-color: #e2e8f0;
 }
+/* Fix zone prediction text in light mode */
+
+.dashboard.light .zone-prediction-header h3,
+.dashboard.light .zone-prediction-grid h4 {
+  color: #1e293b;
+}
+
+.dashboard.light .zone-prediction-header p,
+.dashboard.light .zone-prediction-grid p {
+  color: #64748b;
+}
