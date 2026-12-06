@@ -14,7 +14,7 @@ import { PolygonLayer } from '@deck.gl/layers'
 
 import { heatmapData } from '../data/heatmapData'
 import { farmZones } from '../data/farmZones'
-
+import rasterTiles from '../data/rasterTiles.json'
 import 'maplibre-gl/dist/maplibre-gl.css'
 setWorkerUrl(maplibreWorkerUrl)
 const riskColors = {
@@ -30,7 +30,7 @@ function HeatmapMap({ riskFilter, onZoneSelect }) {
 
   const [mapReady, setMapReady] = useState(false)
   const [hoveredPixel, setHoveredPixel] = useState(null)
-
+const [mapMode, setMapMode] = useState('risk')
   useEffect(() => {
     if (!mapContainer.current) return
 
@@ -68,7 +68,24 @@ function HeatmapMap({ riskFilter, onZoneSelect }) {
       overlayRef.current = null
     }
   }, [])
+const rasterLayer = new PolygonLayer({
+  id: 'raster-validation-layer',
+  data: rasterTiles.features,
 
+  getPolygon: (feature) => feature.geometry.coordinates[0],
+
+  getFillColor: [59, 130, 246, 65],
+  getLineColor: [37, 99, 235, 255],
+
+  getLineWidth: 2,
+  lineWidthUnits: 'pixels',
+
+  filled: true,
+  stroked: true,
+  pickable: true,
+  autoHighlight: true,
+  highlightColor: [96, 165, 250, 150],
+})
   useEffect(() => {
     if (!mapReady || !overlayRef.current) return
 
@@ -95,8 +112,10 @@ function HeatmapMap({ riskFilter, onZoneSelect }) {
       highlightColor: [255, 255, 255, 100],
     })
 
-    overlayRef.current.setProps({
-      layers: [heatmapLayer],
+        overlayRef.current.setProps({
+      layers: [
+        mapMode === 'raster' ? rasterLayer : heatmapLayer
+      ],
 
       onHover: (info) => {
         if (info.object) {
@@ -111,7 +130,7 @@ function HeatmapMap({ riskFilter, onZoneSelect }) {
       },
 
       onClick: (info) => {
-        if (!info.object) return
+        if (!info.object || mapMode === 'raster') return
 
         const selectedFeature = farmZones.features.find(
           (feature) =>
@@ -123,17 +142,74 @@ function HeatmapMap({ riskFilter, onZoneSelect }) {
         }
       },
     })
-  }, [mapReady, riskFilter, onZoneSelect])
+  }, [mapReady, riskFilter, onZoneSelect, mapMode])
 
+  useEffect(() => {
+  if (!mapReady || !mapRef.current) return
+
+  if (mapMode === 'raster') {
+    mapRef.current.fitBounds(
+      [[79.95, 23.18], [79.96, 23.19]],
+      { padding: 50, duration: 800 }
+    )
+  } else {
+    mapRef.current.flyTo({
+      center: [79.957, 23.185],
+      zoom: 12.5,
+      duration: 800,
+    })
+  }
+}, [mapReady, mapMode])
   return (
     <div className="heatmap-wrapper">
       <div className="heatmap-heading">
         <div>
-          <h3>Farm Risk Heatmap</h3>
-          <p>Pixel-level risk distribution across monitored zones</p>
+          <h3>
+  {mapMode === 'raster'
+    ? 'Geospatial Raster Validation'
+    : 'Farm Risk Heatmap'}
+</h3>
+
+<p>
+  {mapMode === 'raster'
+    ? '16 extracted GeoTIFF tile boundaries — EPSG:4326'
+    : 'Pixel-level risk distribution — DEMO DATA'}
+</p>
         </div>
 
-        <span className="heatmap-status">DEMO DATA</span>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+  <button
+    type="button"
+    className="heatmap-status"
+    aria-pressed={mapMode === 'risk'}
+    onClick={() => {
+      setHoveredPixel(null)
+      setMapMode('risk')
+    }}
+    style={{
+      cursor: 'pointer',
+      opacity: mapMode === 'risk' ? 1 : 0.6,
+    }}
+  >
+    Risk Heatmap
+  </button>
+
+  <button
+    type="button"
+    className="heatmap-status"
+    aria-pressed={mapMode === 'raster'}
+    onClick={() => {
+      setHoveredPixel(null)
+      setMapMode('raster')
+    }}
+    style={{
+      cursor: 'pointer',
+      opacity: mapMode === 'raster' ? 1 : 0.6,
+    }}
+  >
+    Raster Validation
+  </button>
+</div>
       </div>
 
       <div className="heatmap-map-container">
@@ -147,19 +223,46 @@ function HeatmapMap({ riskFilter, onZoneSelect }) {
               top: hoveredPixel.y + 12,
             }}
           >
-            <strong>{hoveredPixel.id}</strong>
-            <span>{hoveredPixel.zoneName}</span>
-            <span>Risk: {hoveredPixel.risk}</span>
-            <span>Risk Score: {hoveredPixel.riskScore}%</span>
+            {mapMode === 'raster' ? (
+  <>
+    <strong>{hoveredPixel.properties?.id}</strong>
+    <span>
+      Size: {hoveredPixel.properties?.width} ×{' '}
+      {hoveredPixel.properties?.height} pixels
+    </span>
+    <span>CRS: {hoveredPixel.properties?.crs}</span>
+    <span>Bands: {hoveredPixel.properties?.bandCount}</span>
+  </>
+) : (
+  <>
+    <strong>{hoveredPixel.id}</strong>
+    <span>{hoveredPixel.zoneName}</span>
+    <span>Risk: {hoveredPixel.risk}</span>
+    <span>Risk Score: {hoveredPixel.riskScore}%</span>
+  </>
+)}
           </div>
         )}
       </div>
 
       <div className="heatmap-legend">
-        <span><i className="legend-low" /> Low Risk</span>
-        <span><i className="legend-medium" /> Medium Risk</span>
-        <span><i className="legend-high" /> High Risk</span>
-      </div>
+  {mapMode === 'raster' ? (
+    <>
+      <span>
+        <i style={{ background: '#2563eb' }} />
+        Extracted Raster Boundary
+      </span>
+      <span>16 Tiles | WGS 84 | 3 Bands</span>
+      <span>Validation data — not disease predictions</span>
+    </>
+  ) : (
+    <>
+      <span><i className="legend-low" /> Low Risk</span>
+      <span><i className="legend-medium" /> Medium Risk</span>
+      <span><i className="legend-high" /> High Risk</span>
+    </>
+  )}
+</div>
     </div>
   )
 }
