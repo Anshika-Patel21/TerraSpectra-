@@ -30,6 +30,7 @@ useEffect(() => {
 }, [riskFilter])
   const [selectedZone, setSelectedZone] = useState(null)
   const [activeTab, setActiveTab] = useState('Overview')
+  const [mapMode, setMapMode] = useState('risk')
 
   const [theme, setTheme] = useState(() => {
   return localStorage.getItem('terraSpectraTheme') || 'dark'
@@ -119,7 +120,8 @@ useEffect(() => {
               <span className="demo-label">SAMPLE MAP</span>
             </div>
 
-            <div className="risk-filter-controls">
+            {mapMode === 'risk' && (
+<div className="risk-filter-controls">
               <span>Filter risk:</span>
 
               {['All', 'Low', 'Medium', 'High'].map((risk) => (
@@ -132,10 +134,13 @@ useEffect(() => {
                 </button>
               ))}
             </div>
+)}
 
             <HeatmapMap
               riskFilter={riskFilter}
               onZoneSelect={setSelectedZone}
+              mapMode={mapMode}
+              onMapModeChange={setMapMode}
             />
           </section>
 
@@ -147,7 +152,9 @@ useEffect(() => {
 
           <ForecastChart zones={filteredZones} />
 
-          <ZonePrediction selectedZone={selectedZone} />
+          {mapMode === 'risk' && (
+<ZonePrediction selectedZone={selectedZone} />
+)}
           </>
 )}
 
@@ -161,25 +168,31 @@ useEffect(() => {
       <span className="demo-label">SAMPLE MAP</span>
     </div>
 
-    <div className="risk-filter-controls">
+    {mapMode === 'risk' && (
+<div className="risk-filter-controls">
       <span>Filter risk:</span>
       {['All', 'Low', 'Medium', 'High'].map((risk) => (
         <button
           key={risk}
           className={riskFilter === risk ? 'active' : ''}
-          onClick={() => setRiskFilter(risk)}
+          onClick={() => handleRiskFilterChange(risk)}
         >
           {risk}
         </button>
       ))}
     </div>
+)}
 
     <HeatmapMap
       riskFilter={riskFilter}
       onZoneSelect={setSelectedZone}
+              mapMode={mapMode}
+              onMapModeChange={setMapMode}
     />
 
-    <ZonePrediction selectedZone={selectedZone} />
+    {mapMode === 'risk' && (
+<ZonePrediction selectedZone={selectedZone} />
+)}
   </>
 )}
 

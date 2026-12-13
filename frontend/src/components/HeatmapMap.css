@@ -117,3 +117,54 @@
 .dashboard.light .heatmap-legend {
   color: #475569;
 }
+/* GIS Map Mode Controls */
+
+.heatmap-mode-controls {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.heatmap-mode-button {
+  padding: 8px 14px;
+  border: 1px solid #475569;
+  border-radius: 8px;
+  background: #1e293b;
+  color: #e2e8f0;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+}
+
+.heatmap-mode-button:hover {
+  background: #334155;
+}
+
+.heatmap-mode-button[aria-pressed="true"] {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+}
+
+.dashboard.light .heatmap-mode-button {
+  background: #f1f5f9;
+  color: #334155;
+  border-color: #cbd5e1;
+}
+
+.dashboard.light .heatmap-mode-button:hover {
+  background: #e2e8f0;
+}
+
+.dashboard.light .heatmap-mode-button[aria-pressed="true"] {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+}
+
+.heatmap-mode-button:focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: 3px;
+}
+
