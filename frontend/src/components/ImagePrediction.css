@@ -1,4 +1,4 @@
-
+﻿
 /* Main layout */
 .prediction-container {
   display: grid;
@@ -71,7 +71,6 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  
 }
 
 .prediction-preview img {

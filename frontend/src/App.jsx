@@ -1,3 +1,4 @@
+import HistoricalTimeline from './components/HistoricalTimeline'
 
 import './App.css'
 import { useEffect, useMemo, useState } from 'react'
@@ -31,6 +32,30 @@ useEffect(() => {
 }, [riskFilter])
   const [selectedZone, setSelectedZone] = useState(null)
   const [activeTab, setActiveTab] = useState('Overview')
+  const [mapMode, setMapMode] = useState('risk')
+  const [uploadedRaster, setUploadedRaster] = useState(null)
+
+  const [rasterHistory, setRasterHistory] = useState(() => {
+    try {
+      const saved = JSON.parse(
+        localStorage.getItem('terraSpectraRasterHistory') || '[]'
+      )
+      return Array.isArray(saved) ? saved : []
+    } catch {
+      return []
+    }
+  })
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        'terraSpectraRasterHistory',
+        JSON.stringify(rasterHistory)
+      )
+    } catch (error) {
+      console.warn('Unable to persist raster history:', error)
+    }
+  }, [rasterHistory])
 
   const [theme, setTheme] = useState(() => {
   return localStorage.getItem('terraSpectraTheme') || 'dark'
@@ -120,7 +145,8 @@ useEffect(() => {
               <span className="demo-label">SAMPLE MAP</span>
             </div>
 
-            <div className="risk-filter-controls">
+            {mapMode === 'risk' && (
+<div className="risk-filter-controls">
               <span>Filter risk:</span>
 
               {['All', 'Low', 'Medium', 'High'].map((risk) => (
@@ -133,10 +159,14 @@ useEffect(() => {
                 </button>
               ))}
             </div>
+)}
 
             <HeatmapMap
               riskFilter={riskFilter}
               onZoneSelect={setSelectedZone}
+              mapMode={mapMode}
+              onMapModeChange={setMapMode}
+              uploadedRaster={uploadedRaster}
             />
           </section>
 
@@ -148,7 +178,9 @@ useEffect(() => {
 
           <ForecastChart zones={filteredZones} />
 
-          <ZonePrediction selectedZone={selectedZone} />
+          {mapMode === 'risk' && (
+<ZonePrediction selectedZone={selectedZone} />
+)}
           </>
 )}
 
@@ -162,25 +194,32 @@ useEffect(() => {
       <span className="demo-label">SAMPLE MAP</span>
     </div>
 
-    <div className="risk-filter-controls">
+    {mapMode === 'risk' && (
+<div className="risk-filter-controls">
       <span>Filter risk:</span>
       {['All', 'Low', 'Medium', 'High'].map((risk) => (
         <button
           key={risk}
           className={riskFilter === risk ? 'active' : ''}
-          onClick={() => setRiskFilter(risk)}
+          onClick={() => handleRiskFilterChange(risk)}
         >
           {risk}
         </button>
       ))}
     </div>
+)}
 
     <HeatmapMap
       riskFilter={riskFilter}
       onZoneSelect={setSelectedZone}
+              mapMode={mapMode}
+              onMapModeChange={setMapMode}
+              uploadedRaster={uploadedRaster}
     />
 
-    <ZonePrediction selectedZone={selectedZone} />
+    {mapMode === 'risk' && (
+<ZonePrediction selectedZone={selectedZone} />
+)}
   </>
 )}
 
@@ -212,22 +251,36 @@ useEffect(() => {
     </div>
 
     <ImagePrediction />
-    <RasterUpload />
+    <RasterUpload
+      onInspection={(record) => {
+        setRasterHistory(previous => [...previous, record].slice(-20))
+      }}
+      onViewMap={(raster) => {
+        setUploadedRaster(raster)
+        setMapMode('uploaded')
+        setActiveTab('GIS Map')
+      }}
+    />
   </>
 )}
 {activeTab === 'Historical Data' && (
-  <div className="page-heading">
-    <div>
-      <h1>Historical Data</h1>
-      <p>Review historical crop health and disease trends</p>
-      <p>
-        Historical records are not yet connected.
-        This section will become available when dated
-        observations and prediction data are integrated.
-      </p>
-      <span className="demo-label">AWAITING DATA INTEGRATION</span>
+  <>
+    <div className="page-heading">
+      <div>
+        <h1>Historical Data</h1>
+        <p>Review previous raster inspections and spectral profiles</p>
+      </div>
     </div>
-  </div>
+
+    <HistoricalTimeline
+      records={rasterHistory}
+      onViewMap={(raster) => {
+        setUploadedRaster(raster)
+        setMapMode('uploaded')
+        setActiveTab('GIS Map')
+      }}
+    />
+  </>
 )}
 
 
