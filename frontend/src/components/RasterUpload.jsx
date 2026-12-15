@@ -1,4 +1,5 @@
-﻿import { useState, useRef, useEffect } from 'react'
+import SpectralProfile from './SpectralProfile'
+import { useState, useRef, useEffect } from 'react'
 import './ImagePrediction.css'
 
 const API_BASE_URL = (
@@ -6,7 +7,7 @@ const API_BASE_URL = (
   'http://localhost:8000'
 ).replace(/\/+$/, '')
 
-function RasterUpload() {
+function RasterUpload({ onViewMap, onInspection }) {
   const [file, setFile] = useState(null)
   const [error, setError] = useState('')
   const [metadata, setMetadata] = useState(null)
@@ -92,6 +93,11 @@ function RasterUpload() {
       }
 
       setMetadata(info)
+      onInspection?.({
+        ...info,
+        filename: file.name,
+        inspectedAt: new Date().toISOString()
+      })
 
     } catch (err) {
       if (err.name === 'AbortError') return
@@ -158,6 +164,26 @@ function RasterUpload() {
         <div className="prediction-result-card">
           <h2>Raster Metadata</h2>
 
+          {metadata.crs === 'EPSG:4326' &&
+            metadata.has_georeferencing &&
+            metadata.bounds && (
+              <button
+                type="button"
+                onClick={() => onViewMap?.({
+                  ...metadata,
+                  filename: file.name,
+                })}
+              >
+                View on GIS Map
+              </button>
+          )}
+
+          {metadata.crs !== 'EPSG:4326' && (
+            <p>
+              Map visualization currently requires EPSG:4326.
+            </p>
+          )}
+
           <p>Width: {metadata.width} pixels</p>
           <p>Height: {metadata.height} pixels</p>
           <p>Spectral Bands: {metadata.band_count}</p>
@@ -184,6 +210,12 @@ function RasterUpload() {
           <p>Top: {metadata.bounds?.top ?? 'Unknown'}</p>
           <p>Bottom: {metadata.bounds?.bottom ?? 'Unknown'}</p>
         </div>
+      )}
+          {metadata?.spectral_profile && (
+        <SpectralProfile
+          profile={metadata.spectral_profile}
+          sampling={metadata.spectral_sampling}
+        />
       )}
     </section>
   )

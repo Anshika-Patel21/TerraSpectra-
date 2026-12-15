@@ -32,6 +32,7 @@ function HeatmapMap({
   onZoneSelect,
   mapMode = 'risk',
   onMapModeChange,
+  uploadedRaster,
 }) {
   const mapContainer = useRef(null)
   const mapRef = useRef(null)
@@ -112,9 +113,47 @@ function HeatmapMap({
       highlightColor: [96, 165, 250, 150],
     })
 
+    const bounds = uploadedRaster?.bounds
+
+    const validBounds = bounds &&
+      [bounds.left, bounds.right, bounds.bottom, bounds.top].every(Number.isFinite) &&
+      bounds.left >= -180 && bounds.right <= 180 &&
+      bounds.bottom >= -85 && bounds.top <= 85 &&
+      bounds.left < bounds.right &&
+      bounds.bottom < bounds.top
+
+    const uploadedLayer = new PolygonLayer({
+      id: 'uploaded-raster-layer',
+      data: validBounds ? [{
+        polygon: [
+          [bounds.left, bounds.bottom],
+          [bounds.right, bounds.bottom],
+          [bounds.right, bounds.top],
+          [bounds.left, bounds.top],
+          [bounds.left, bounds.bottom],
+        ],
+        properties: {
+          id: uploadedRaster.filename,
+          width: uploadedRaster.width,
+          height: uploadedRaster.height,
+          crs: uploadedRaster.crs,
+          bandCount: uploadedRaster.band_count,
+        },
+      }] : [],
+      getPolygon: item => item.polygon,
+      getFillColor: [14, 165, 233, 85],
+      getLineColor: [14, 165, 233, 255],
+      getLineWidth: 3,
+      lineWidthUnits: 'pixels',
+      filled: true,
+      stroked: true,
+      pickable: true,
+      autoHighlight: true,
+    })
+
     overlayRef.current.setProps({
       layers: [
-        mapMode === 'raster' ? rasterLayer : heatmapLayer,
+        mapMode === 'uploaded' ? uploadedLayer : mapMode === 'raster' ? rasterLayer : heatmapLayer,
       ],
 
       onHover: (info) => {
@@ -131,7 +170,7 @@ function HeatmapMap({
       },
 
       onClick: (info) => {
-        if (!info.object || mapMode === 'raster') return
+        if (!info.object || mapMode !== 'risk') return
 
         const selectedFeature = farmZones.features.find(
           (feature) =>
@@ -143,12 +182,24 @@ function HeatmapMap({
         }
       },
     })
-  }, [mapReady, riskFilter, onZoneSelect, mapMode])
+  }, [mapReady, riskFilter, onZoneSelect, mapMode, uploadedRaster])
 
   useEffect(() => {
     if (!mapReady || !mapRef.current) return
 
-    if (mapMode === 'raster') {
+    if (mapMode === 'uploaded') {
+      const b = uploadedRaster?.bounds
+      if (b &&
+          [b.left, b.right, b.bottom, b.top].every(Number.isFinite) &&
+          b.left >= -180 && b.right <= 180 &&
+          b.bottom >= -85 && b.top <= 85 &&
+          b.left < b.right && b.bottom < b.top) {
+        mapRef.current.fitBounds(
+          [[b.left, b.bottom], [b.right, b.top]],
+          { padding: 50, duration: 800, maxZoom: 18 }
+        )
+      }
+    } else if (mapMode === 'raster') {
       mapRef.current.fitBounds(
         [[79.95, 23.18], [79.96, 23.19]],
         { padding: 50, duration: 800 }
@@ -160,7 +211,25 @@ function HeatmapMap({
         duration: 800,
       })
     }
-  }, [mapReady, mapMode])
+  }, [mapReady, mapMode, uploadedRaster])
+
+  const bounds = uploadedRaster?.bounds
+  const radians = Math.PI / 180
+
+  const coverageAcres = bounds &&
+    [bounds.left, bounds.right, bounds.bottom, bounds.top].every(Number.isFinite) &&
+    bounds.left >= -180 && bounds.right <= 180 &&
+    bounds.bottom >= -85 && bounds.top <= 85 &&
+    bounds.left < bounds.right &&
+    bounds.bottom < bounds.top &&
+    uploadedRaster.crs === 'EPSG:4326'
+      ? (6371008.8 ** 2 *
+          Math.abs((bounds.right - bounds.left) * radians) *
+          Math.abs(
+            Math.sin(bounds.top * radians) -
+            Math.sin(bounds.bottom * radians)
+          )) / 4046.8564224
+      : null
 
   const handleModeChange = (mode) => {
     setHoveredPixel(null)
@@ -172,13 +241,17 @@ function HeatmapMap({
       <div className="heatmap-heading">
         <div>
           <h3>
-            {mapMode === 'raster'
+            {mapMode === 'uploaded'
+              ? 'Uploaded Raster Coverage'
+              : mapMode === 'raster'
               ? 'Geospatial Raster Validation'
               : 'Farm Risk Heatmap'}
           </h3>
 
           <p>
-            {mapMode === 'raster'
+            {mapMode === 'uploaded'
+              ? 'Uploaded raster boundary - metadata only'
+              : mapMode === 'raster'
               ? `${rasterTiles.features.length} extracted GeoTIFF tile boundaries — EPSG:4326`
               : 'Pixel-level risk distribution — DEMO DATA'}
           </p>
@@ -202,6 +275,16 @@ function HeatmapMap({
           >
             Raster Validation
           </button>
+
+          <button
+            type="button"
+            className="heatmap-mode-button"
+            aria-pressed={mapMode === 'uploaded'}
+            disabled={!uploadedRaster}
+            onClick={() => handleModeChange('uploaded')}
+          >
+            Uploaded Raster
+          </button>
         </div>
       </div>
 
@@ -216,7 +299,7 @@ function HeatmapMap({
               top: hoveredPixel.y + 12,
             }}
           >
-            {mapMode === 'raster' ? (
+            {mapMode !== 'risk' ? (
               <>
                 <strong>{hoveredPixel.properties?.id}</strong>
                 <span>
@@ -239,16 +322,21 @@ function HeatmapMap({
       </div>
 
       <div className="heatmap-legend">
-        {mapMode === 'raster' ? (
+        {mapMode !== 'risk' ? (
           <>
             <span>
               <i style={{ background: '#2563eb' }} />
               Extracted Raster Boundary
             </span>
             <span>
-              {rasterTiles.features.length} Tiles | WGS 84 | 3 Bands
+              {mapMode === 'uploaded' ? uploadedRaster?.filename + ' | ' + uploadedRaster?.band_count + ' Bands' : rasterTiles.features.length + ' Tiles | WGS 84 | 3 Bands'}
             </span>
-            <span>Validation data — not disease predictions</span>
+            {mapMode === 'uploaded' && coverageAcres !== null && (
+              <span>
+                Estimated bounding-box area: {coverageAcres.toFixed(2)} acres
+              </span>
+            )}
+            <span>Boundary visualization - not disease predictions</span>
           </>
         ) : (
           <>
