@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import FarmSummary from './components/FarmSummary'
 import ChemicalAnomalies from './components/ChemicalAnomalies'
 import ImagePrediction from './components/ImagePrediction'
+import RasterUpload from './components/RasterUpload'
 import HeatmapMap from './components/HeatmapMap'
 import Sidebar from './components/Sidebar'
 import Header from './components/Header'
@@ -224,6 +225,7 @@ useEffect(() => {
     </div>
 
     <ImagePrediction />
+    <RasterUpload />
   </>
 )}
 {activeTab === 'Historical Data' && (
