@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react'
 import FarmSummary from './components/FarmSummary'
 import ChemicalAnomalies from './components/ChemicalAnomalies'
 import ImagePrediction from './components/ImagePrediction'
+import HyperspectralPrediction from './components/HyperspectralPrediction'
 import RasterUpload from './components/RasterUpload'
 import HeatmapMap from './components/HeatmapMap'
 import Sidebar from './components/Sidebar'
@@ -251,6 +252,7 @@ useEffect(() => {
     </div>
 
     <ImagePrediction />
+    <HyperspectralPrediction />
     <RasterUpload
       onInspection={(record) => {
         setRasterHistory(previous => [...previous, record].slice(-20))

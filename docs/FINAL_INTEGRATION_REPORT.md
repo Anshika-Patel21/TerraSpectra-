@@ -1,4 +1,4 @@
-﻿# TerraSpectra - Final Integration and Validation Report
+# TerraSpectra - Final Integration and Validation Report
 
 ## 1. Project Information
 
@@ -170,3 +170,40 @@ Local integration tests and backend unit tests passed without blocking errors.
 The frontend, GIS and current backend integration are ready for prototype demonstration.
 
 Full hyperspectral disease forecasting remains subject to model delivery, integration and scientific validation.
+
+## Hyperspectral Model Integration - December 18, 2026
+
+### Completed
+- Integrated the trained standalone hyperspectral 3D-CNN checkpoint.
+- Integrated standalone and hybrid hyperspectral API endpoints.
+- Preserved CORS support for frontend ports 5173 and 5174.
+- Implemented MATLAB cube upload, model selection and pixel coordinate inputs.
+- Displayed predicted class, confidence, class ID and spectral dimensions.
+- Implemented frontend validation and backend error handling.
+- Recorded hyperspectral Python dependencies.
+
+### Validation Results
+- Backend initialization: Passed.
+- Backend unit tests: 19/19 passed.
+- Hyperspectral API smoke tests: 5/5 passed.
+- Frontend regression checks: 5/5 passed.
+- Frontend lint and production build: Passed.
+- Dependency compatibility check: Passed.
+- Synthetic cube dimensions: 32 x 32 x 204.
+- Standalone inference result: Soil Vineyard Develop.
+- Model confidence: 97.26 percent on synthetic input.
+- Missing hybrid checkpoint correctly returns HTTP 503.
+
+### Remaining Limitations
+- Trained hybrid checkpoint is not yet available.
+- Training and inference preprocessing consistency requires confirmation.
+- Real Salinas dataset validation and held-out evaluation remain pending.
+- Fresh dependency installation has not been independently verified.
+- Standalone hyperspectral inference classifies crop and land-cover categories, not diseases.
+- Synthetic input confidence does not represent model accuracy.
+- Full hyperspectral disease forecasting remains unvalidated.
+
+### Team Responsibilities
+- Anshika: Frontend, GIS dashboard, system integration and testing.
+- Alphia: Backend, hyperspectral models and hybrid architecture.
+- Nainesh: RGB machine learning, data preparation and evaluation.

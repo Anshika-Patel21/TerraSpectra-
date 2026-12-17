@@ -1,0 +1,66 @@
+.hyperspectral-fields {
+  display: grid;
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.hyperspectral-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  color: #cbd5e1;
+}
+
+.hyperspectral-coordinates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.hyperspectral-fields input,
+.hyperspectral-fields select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px;
+  border: 1px solid #475569;
+  border-radius: 8px;
+  background: #0f172a;
+  color: #f8fafc;
+  font-size: 14px;
+}
+
+.hyperspectral-panel .forecast-note {
+  margin-top: 18px;
+  line-height: 1.6;
+  font-size: 12px;
+}
+
+.hyperspectral-panel .prediction-result-card h3 {
+  overflow-wrap: anywhere;
+}
+
+.dashboard.light .hyperspectral-fields label {
+  color: #334155;
+}
+
+.dashboard.light .hyperspectral-fields input,
+.dashboard.light .hyperspectral-fields select {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #1e293b;
+}
+
+.dashboard.light .hyperspectral-panel .prediction-result-card h3 {
+  color: #15803d;
+}
+
+.dashboard.light .hyperspectral-panel .prediction-error {
+  color: #b91c1c;
+}
+
+@media (max-width: 480px) {
+  .hyperspectral-coordinates {
+    grid-template-columns: 1fr;
+  }
+}
