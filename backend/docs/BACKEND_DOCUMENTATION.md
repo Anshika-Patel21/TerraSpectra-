@@ -1,61 +1,102 @@
 # TerraSpectra – Backend Documentation
 
-## 1. Project Overview
+## Overview
 
-TerraSpectra is a grapevine disease detection project that combines
-machine learning and geospatial data processing.
+TerraSpectra's FastAPI backend provides RGB grapevine disease classification, 204-band hyperspectral crop and land-cover classification, and geospatial raster services. Backend and hyperspectral development: Alphia. RGB model development: Nainesh. Frontend integration and validation: Anshika Patel.
 
-The backend provides API endpoints for image-based disease prediction
-and raster metadata inspection.
-
-## 2. Backend Responsibilities
-
-The backend is responsible for:
-
-- Providing REST API endpoints using FastAPI.
-- Loading the trained MobileNetV2 model.
-- Processing uploaded leaf images.
-- Generating disease classification predictions.
-- Returning prediction confidence and class probabilities.
-- Inspecting uploaded geospatial raster files.
-- Handling invalid and empty file uploads.
-
-## 3. Technology Stack
+## Technology Stack
 
 | Technology | Purpose |
 |---|---|
-| Python | Backend programming |
-| FastAPI | REST API development |
-| TensorFlow | Deep learning inference |
-| MobileNetV2 | Image classification |
-| NumPy | Numerical operations |
-| Rasterio | Raster metadata inspection |
-| Pydantic | Data validation |
-| Uvicorn | ASGI server |
+| Python, FastAPI, Uvicorn | REST service and local ASGI server |
+| TensorFlow / Keras | RGB 3D-CNN inference |
+| PyTorch | Standalone and hybrid hyperspectral architecture |
+| Transformers / DeiT | Vision Transformer encoder for the hybrid model |
+| NumPy, SciPy | Array processing and MATLAB cube loading |
+| Rasterio | GeoTIFF metadata, spectral statistics, tiling and stitching |
+| Pydantic | Request validation |
 
-## 4. Project Structure
+## API Contract
+
+| Method and route | Input | Output |
+|---|---|---|
+| GET /health | None | API process health status |
+| POST /predict | JPG, JPEG or PNG | RGB disease class, confidence, per-class probabilities |
+| POST /inspect-raster | Raster upload | Metadata and sampled spectral statistics |
+| POST /tile-raster | TIFF/GeoTIFF, optional tile_size query (1–2048; default 256) | ZIP of georeferenced tiles |
+| POST /predict-hyperspectral | MATLAB .mat, required row and col queries | Standalone Salinas crop/land-cover classification |
+| POST /predict-hyperspectral-hybrid | Same as standalone | Hybrid classification; HTTP 503 if the checkpoint is missing |
+
+Uploads use multipart field `file`. Swagger UI is available at http://localhost:8000/docs. CORS allows the local frontend origins http://localhost:5173 and http://localhost:5174.
+
+## Model and Input Details
+
+### RGB 3D-CNN
+
+The active adapter is `app/services/model_adapter_3dcnn.py`, using `models/terraspectra_rgb_3dcnn_best.keras` relative to the backend directory. RGB images are resized to 64 × 64, scaled to [0, 1], and arranged as (1, 3, 64, 64, 1). The four outputs are Black rot, Esca, Healthy and Leaf blight. MobileNetV2 remains an earlier implementation, not the active /predict model.
+
+### Standalone hyperspectral 3D-CNN
+
+The active adapter is `app/services/hyperspectral_3dcnn_adapter.py`, which loads `models/terraspectra_3dcnn_best.pth` at startup. The input is a finite, 204-band MATLAB cube with dimensions (height, width, 204). The requested row and column are zero-based pixel indices. The adapter applies per-band min-max normalization, reflect padding and a 9 × 9 spatial patch. The input tensor has shape (1, 1, 204, 9, 9). The result contains predicted_class_index, dataset_class_id, predicted_class_name, confidence, input_shape, dataset and filename.
+
+### Hybrid 3D-CNN + DeiT
+
+`models/hyperspectral_hybrid.py` defines the CNN feature extractor, spatial-spectral tokenization, projection to the DeiT encoder dimension, transformer layers and 16-class output. The current hybrid adapter loads trained weights lazily and expects `models/terraspectra_hybrid_3dcnn_deit_best.pth` plus the CNN checkpoint and repository-root `models/terraspectra_deit_tiny_best/` assets. The trained hybrid checkpoint is not yet available in this integration revision.
+
+The hybrid training script and inference normalization must be aligned, and the model constructor and Transformers compatibility confirmed against the delivered checkpoint. Real Salinas evaluation and successful hybrid end-to-end inference remain acceptance gates.
+
+Both hyperspectral models classify crop and land-cover categories, not disease. Model confidence is not evaluation accuracy. MATLAB pixel coordinates do not establish geographic coordinates.
+
+## Local Development and Verification
+
+From the backend directory, use a Python virtual environment and the project's requirements:
+
+```powershell
+python -m venv venv
+.\venv\Scripts\python.exe -m pip install -r requirements.txt
+.\venv\Scripts\python.exe -m uvicorn app.main:app --port 8000
+```
+
+The locally verified environment used Python 3.11, TensorFlow 2.21.0, PyTorch 2.16.0 CPU, SciPy 1.15.3, Transformers 4.51.3, NumPy 2.2.6 and Rasterio 1.4.4. A fresh installation and trained hybrid loading have not yet been independently verified.
+
+Run the backend tests with:
+
+```powershell
+.\venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+The existing suite passed 19/19 tests. It covers earlier model-adapter, raster inspection and tiling behavior; it is not a hybrid accuracy evaluation.
+
+Standalone hyperspectral smoke test using a compatible local MATLAB cube:
+
+```powershell
+curl.exe -X POST "http://127.0.0.1:8000/predict-hyperspectral?row=15&col=15" -F "file=@C:/path/to/cube.mat"
+```
+
+Replace the example path with an existing cube and use valid coordinates. Test the hybrid endpoint after receiving the trained weights. Verify the expected class against labelled real data before reporting accuracy.
+
+## Project Structure
 
 ```text
 backend/
-│
-├── app/
-│   ├── main.py
-│   │
-│   ├── services/
-│   │   ├── model_adapter.py
-│   │   ├── raster_service.py
-│   │   └── prediction_service.py
-│   │
-│   └── schemas/
-│       └── prediction.py
-│
-├── models/
-│   └── terraspectra_mobilenetv2_final.keras
-│
-├── tests/
-│   ├── test_model_adapter.py
-│   └── test_raster_service.py
-│
-├── requirements.txt
-└── docs/
-    └── BACKEND_DOCUMENTATION.md
+  app/
+    main.py
+    services/
+      model_adapter_3dcnn.py
+      hyperspectral_3dcnn_adapter.py
+      hyperspectral_hybrid_adapter.py
+      raster_service.py
+      raster_tiling_service.py
+  models/
+    hyperspectral_3dcnn.py
+    hyperspectral_hybrid.py
+    terraspectra_rgb_3dcnn_best.keras
+    terraspectra_3dcnn_best.pth
+  tests/
+  train_hybrid_salinas.py
+  requirements.txt
+  docs/
+    BACKEND_DOCUMENTATION.md
+```
+
+For the full integration evidence and pending acceptance checks, see [Final integration report](../../docs/FINAL_INTEGRATION_REPORT.md).

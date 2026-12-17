@@ -5,7 +5,7 @@
 Project: TerraSpectra
 Domain: Precision Agriculture and Advanced Computer Vision
 Integration Branch: integration-midweek
-Validation Date: 16 December 2026
+Validation Period: 16–18 December 2026
 
 ## 2. Integration Objective
 
@@ -18,9 +18,8 @@ The long-term objective is hyperspectral crop disease forecasting using a hybrid
 | Member | Responsibility |
 |---|---|
 | Anshika Patel | Frontend, GIS visualization and system integration |
-| Alphia | Backend APIs and raster processing |
-| Nainesh | RGB machine learning and model evaluation |
-| Soni | Hyperspectral machine learning |
+| Alphia | Backend APIs, raster processing and hyperspectral models |
+| Nainesh | RGB machine learning, data preparation and model evaluation |
 
 ## 4. Integrated Components
 
@@ -28,7 +27,9 @@ The long-term objective is hyperspectral crop disease forecasting using a hybrid
 - Trained RGB 3D-CNN classification model.
 - Four grapevine disease and health classes.
 - Prediction confidence and class probabilities.
-- Separate Vision Transformer evaluation.
+- Separate RGB Vision Transformer evaluation.
+- Standalone hyperspectral 3D-CNN checkpoint for 16 Salinas crop and land-cover classes.
+- Hybrid 3D-CNN + DeiT architecture and API adapter (trained hybrid checkpoint pending).
 
 ### Backend
 - FastAPI health and inference endpoints.
@@ -36,6 +37,7 @@ The long-term objective is hyperspectral crop disease forecasting using a hybrid
 - Sampled spectral band statistics.
 - Raster tiling and stitching.
 - Local development CORS configuration.
+- MATLAB cube pixel-classification endpoints for standalone and hybrid models.
 
 ### Frontend and GIS
 - Interactive agricultural intelligence dashboard.
@@ -50,6 +52,7 @@ The long-term objective is hyperspectral crop disease forecasting using a hybrid
 - Shared geographic validation.
 - Responsive light and dark themes.
 - Backend availability monitoring.
+- Hyperspectral model selection, MATLAB upload, pixel-coordinate input and classification results.
 
 ## 5. Integration Testing
 
@@ -137,7 +140,7 @@ Invalid geographic metadata does not prevent otherwise valid raster inspection.
 
 ## 11. Known Limitations
 
-- Genuine hyperspectral disease inference remains pending model integration.
+- Hyperspectral inference is integrated for Salinas crop/land-cover categories; disease-labelled spectral data and validated disease inference are not available.
 - Early disease forecasting has not been scientifically validated.
 - The RGB classifier does not establish hyperspectral disease prediction capability.
 - Demonstration risk polygons and analytics are sample data.
@@ -155,7 +158,7 @@ Invalid geographic metadata does not prevent otherwise valid raster inspection.
 
 ## 12. Pending Deliverables
 
-- Hyperspectral model integration and validation.
+- Trained hybrid checkpoint delivery, preprocessing consistency and real Salinas validation.
 - Technical demonstration video.
 - Product demonstration video.
 - Final source control synchronization.
@@ -163,13 +166,13 @@ Invalid geographic metadata does not prevent otherwise valid raster inspection.
 
 ## 13. Conclusion
 
-The current TerraSpectra integrated prototype successfully combines RGB disease classification, raster metadata inspection, exploratory spectral analysis, GIS visualization and historical inspection tracking.
+The TerraSpectra integrated prototype combines RGB disease classification, standalone hyperspectral crop classification, raster metadata inspection, exploratory spectral analysis, GIS visualization and historical inspection tracking.
 
 Local integration tests and backend unit tests passed without blocking errors.
 
 The frontend, GIS and current backend integration are ready for prototype demonstration.
 
-Full hyperspectral disease forecasting remains subject to model delivery, integration and scientific validation.
+The hybrid 3D-CNN + DeiT model awaits trained weights and end-to-end validation. Full hyperspectral disease forecasting requires suitable disease-labelled spectral and temporal data.
 
 ## Hyperspectral Model Integration - December 18, 2026
 
@@ -196,14 +199,22 @@ Full hyperspectral disease forecasting remains subject to model delivery, integr
 
 ### Remaining Limitations
 - Trained hybrid checkpoint is not yet available.
-- Training and inference preprocessing consistency requires confirmation.
+- The pushed hybrid training script standardizes band values, while the hybrid adapter uses min-max normalization. Align the inference preprocessing with the delivered trained model.
+- The pushed training constructor arguments do not match the model signature; confirm the corrected training code at handoff.
+- Confirm the DeiT asset format and Transformers version compatibility (the current adapter uses `vit.layers`, whereas Transformers 4.51.3 exposes `vit.encoder.layer`).
 - Real Salinas dataset validation and held-out evaluation remain pending.
 - Fresh dependency installation has not been independently verified.
 - Standalone hyperspectral inference classifies crop and land-cover categories, not diseases.
 - Synthetic input confidence does not represent model accuracy.
 - Full hyperspectral disease forecasting remains unvalidated.
 
-### Team Responsibilities
-- Anshika: Frontend, GIS dashboard, system integration and testing.
-- Alphia: Backend, hyperspectral models and hybrid architecture.
-- Nainesh: RGB machine learning, data preparation and evaluation.
+### Final Hybrid Acceptance Checklist
+
+- [ ] Receive the trained hybrid checkpoint, corrected source and evaluation metrics.
+- [ ] Verify the checkpoint loads strictly with compatible DeiT assets and dependencies.
+- [ ] Confirm training and inference preprocessing are identical.
+- [ ] Test labelled pixels from the real Salinas cube through both endpoints.
+- [ ] Verify successful hybrid API response and frontend results; rerun regression tests.
+- [ ] Update model status and evaluation evidence using observed results only.
+
+Random pixel splits in the same scene can have spatial overlap and autocorrelation; they do not establish spatially independent generalization. A successful crop classification is not evidence of disease forecasting.

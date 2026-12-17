@@ -1,4 +1,4 @@
-﻿# TerraSpectra Frontend and GIS Dashboard
+# TerraSpectra Frontend and GIS Dashboard
 
 ## Overview
 
@@ -26,7 +26,7 @@ Anshika Patel - Frontend Development, GIS Visualization and System Integration.
 | Overview | Demonstration farm metrics and geospatial overview |
 | GIS Map | Interactive risk zones, raster boundaries and basemap switching |
 | Analytics | Demonstration risk distribution and chemical anomaly indicators |
-| AI Disease Detection | RGB classification, raster inspection and spectral profiles |
+| AI Disease Detection | RGB disease classification, hyperspectral crop classification, raster inspection and spectral profiles |
 | Historical Data | Persistent raster inspection history and timeline |
 | Settings | Dashboard configuration and theme controls |
 
@@ -54,6 +54,16 @@ Uploaded raster coverage is estimated in acres using geographic bounding-box coo
 
 Shared validation prevents unsupported CRS, missing georeferencing and invalid geographic boundaries from being displayed on the map.
 
+## Hyperspectral Crop Classification
+
+- Upload a non-empty MATLAB (.mat) cube, up to 150 MiB.
+- Select the standalone hyperspectral 3D-CNN or hybrid 3D-CNN + DeiT model.
+- Enter zero-based pixel row and column indices. The cube must have 204 spectral bands.
+- Display the predicted Salinas class, dataset class ID, confidence, input dimensions, selected coordinates and model name.
+- Show API errors for invalid inputs, unavailable backend and missing hybrid checkpoint. Disable controls while a request is in progress.
+
+This is a crop and land-cover classifier, independent of the GeoTIFF inspection workflow. Pixel indices are not geographic coordinates, and returned confidence is not model accuracy. The trained hybrid checkpoint is pending.
+
 ## Historical Timeline
 
 The historical timeline stores up to 20 raster inspection records using browser localStorage.
@@ -69,6 +79,8 @@ Records represent inspection timestamps, not satellite acquisition dates.
 | GET /health | Backend availability indicator |
 | POST /predict | RGB image disease classification |
 | POST /inspect-raster | Raster metadata and spectral analysis |
+| POST /predict-hyperspectral | Standalone 204-band pixel classification |
+| POST /predict-hyperspectral-hybrid | Hybrid classification; trained checkpoint required |
 
 The API base URL can be configured using VITE_API_BASE_URL.
 
@@ -106,6 +118,8 @@ npm.cmd run build
 | Header.jsx | Backend health monitoring |
 | HeatmapMap.jsx | GIS overlays and basemap controls |
 | ImagePrediction.jsx | RGB classification interface |
+| HyperspectralPrediction.jsx | MATLAB cube upload, model selection and hyperspectral classification |
+| HyperspectralPrediction.css | Hyperspectral classification panel styling |
 | RasterUpload.jsx | GeoTIFF upload and metadata display |
 | SpectralProfile.jsx | Spectral visualization and outlier detection |
 | HistoricalTimeline.jsx | Historical inspection navigation |
@@ -124,11 +138,14 @@ npm.cmd run build
 - Synthetic raster bounding-box coverage estimated at 115.04 acres.
 - Historical records retained after browser refresh.
 - Light and dark theme readability verified.
+- Hyperspectral classification interface smoke-tested with synthetic 32 × 32 × 204 cube.
+- Invalid coordinates and missing hybrid checkpoint display controlled errors.
 
 ## Current Limitations
 
 - Demonstration risk polygons and analytics are not live disease predictions.
-- Hyperspectral disease model integration remains pending.
+- Standalone hyperspectral crop classification is integrated; genuine hyperspectral disease classification and forecasting are not established.
+- The hybrid option is available in the interface, but successful inference awaits trained weights and validation.
 - Spectral outliers do not establish chemical stress or disease.
 - Geographic visualization currently requires valid EPSG:4326 bounds.
 - Acreage represents bounding-box coverage, not disease-affected land.
@@ -141,4 +158,4 @@ npm.cmd run build
 
 Frontend and GIS prototype implemented, integrated and locally tested.
 
-Further hyperspectral inference integration and production-scale validation are required.
+Hybrid checkpoint validation, real-data testing and production-scale validation remain pending.
