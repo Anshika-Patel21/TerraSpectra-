@@ -1,5 +1,5 @@
 import HistoricalTimeline from './components/HistoricalTimeline'
-
+import HyperspectralPrediction from './components/HyperspectralPrediction'
 import './App.css'
 import { useEffect, useMemo, useState } from 'react'
 import FarmSummary from './components/FarmSummary'
@@ -251,6 +251,7 @@ useEffect(() => {
     </div>
 
     <ImagePrediction />
+<HyperspectralPrediction />
     <RasterUpload
       onInspection={(record) => {
         setRasterHistory(previous => [...previous, record].slice(-20))
