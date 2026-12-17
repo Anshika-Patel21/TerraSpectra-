@@ -1,4 +1,5 @@
-﻿import { useState } from 'react'
+import { canViewRaster, getRasterMapError } from '../utils/rasterValidation'
+import { useState } from 'react'
 import SpectralProfile from './SpectralProfile'
 
 function HistoricalTimeline({ records, onViewMap }) {
@@ -66,8 +67,8 @@ function HistoricalTimeline({ records, onViewMap }) {
           </div>
         </div>
 
-        {record.crs === 'EPSG:4326' &&
-          record.has_georeferencing && record.bounds && (
+        {!canViewRaster(record) && <p>{getRasterMapError(record)}</p>}
+        {canViewRaster(record) && (
           <button
             type="button"
             onClick={() => onViewMap(record)}

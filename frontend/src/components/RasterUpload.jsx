@@ -1,3 +1,4 @@
+import { canViewRaster, getRasterMapError } from '../utils/rasterValidation'
 import SpectralProfile from './SpectralProfile'
 import { useState, useRef, useEffect } from 'react'
 import './ImagePrediction.css'
@@ -164,9 +165,7 @@ function RasterUpload({ onViewMap, onInspection }) {
         <div className="prediction-result-card">
           <h2>Raster Metadata</h2>
 
-          {metadata.crs === 'EPSG:4326' &&
-            metadata.has_georeferencing &&
-            metadata.bounds && (
+          {canViewRaster(metadata) && (
               <button
                 type="button"
                 onClick={() => onViewMap?.({
@@ -178,9 +177,9 @@ function RasterUpload({ onViewMap, onInspection }) {
               </button>
           )}
 
-          {metadata.crs !== 'EPSG:4326' && (
+          {!canViewRaster(metadata) && (
             <p>
-              Map visualization currently requires EPSG:4326.
+              {getRasterMapError(metadata)}
             </p>
           )}
 

@@ -1,3 +1,4 @@
+import { canViewRaster } from '../utils/rasterValidation'
 
 import './HeatmapMap.css'
 
@@ -21,6 +22,30 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 
 setWorkerUrl(maplibreWorkerUrl)
 
+const streetStyle = 'https://tiles.openfreemap.org/styles/liberty'
+
+const satelliteStyle = {
+  version: 8,
+  sources: {
+    satellite: {
+      type: 'raster',
+      tiles: [
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+      ],
+      tileSize: 256,
+      maxzoom: 19,
+      attribution: 'Imagery © Esri and its imagery providers',
+    },
+  },
+  layers: [
+    {
+      id: 'satellite-imagery',
+      type: 'raster',
+      source: 'satellite',
+    },
+  ],
+}
+
 const riskColors = {
   Low: [74, 222, 128, 170],
   Medium: [250, 204, 21, 180],
@@ -39,6 +64,7 @@ function HeatmapMap({
   const overlayRef = useRef(null)
 
   const [mapReady, setMapReady] = useState(false)
+  const [basemap, setBasemap] = useState('street')
   const [hoveredPixel, setHoveredPixel] = useState(null)
 
   useEffect(() => {
@@ -46,7 +72,7 @@ function HeatmapMap({
 
     const map = new Map({
       container: mapContainer.current,
-      style: 'https://tiles.openfreemap.org/styles/liberty',
+      style: streetStyle,
       center: [79.957, 23.185],
       zoom: 12.5,
       pitch: 0,
@@ -60,7 +86,7 @@ function HeatmapMap({
 
     map.on('load', () => {
       const overlay = new MapLibreOverlay({
-        interleaved: true,
+        interleaved: false,
         layers: [],
       })
 
@@ -115,12 +141,7 @@ function HeatmapMap({
 
     const bounds = uploadedRaster?.bounds
 
-    const validBounds = bounds &&
-      [bounds.left, bounds.right, bounds.bottom, bounds.top].every(Number.isFinite) &&
-      bounds.left >= -180 && bounds.right <= 180 &&
-      bounds.bottom >= -85 && bounds.top <= 85 &&
-      bounds.left < bounds.right &&
-      bounds.bottom < bounds.top
+    const validBounds = canViewRaster(uploadedRaster)
 
     const uploadedLayer = new PolygonLayer({
       id: 'uploaded-raster-layer',
@@ -189,11 +210,7 @@ function HeatmapMap({
 
     if (mapMode === 'uploaded') {
       const b = uploadedRaster?.bounds
-      if (b &&
-          [b.left, b.right, b.bottom, b.top].every(Number.isFinite) &&
-          b.left >= -180 && b.right <= 180 &&
-          b.bottom >= -85 && b.top <= 85 &&
-          b.left < b.right && b.bottom < b.top) {
+      if (canViewRaster(uploadedRaster)) {
         mapRef.current.fitBounds(
           [[b.left, b.bottom], [b.right, b.top]],
           { padding: 50, duration: 800, maxZoom: 18 }
@@ -216,13 +233,7 @@ function HeatmapMap({
   const bounds = uploadedRaster?.bounds
   const radians = Math.PI / 180
 
-  const coverageAcres = bounds &&
-    [bounds.left, bounds.right, bounds.bottom, bounds.top].every(Number.isFinite) &&
-    bounds.left >= -180 && bounds.right <= 180 &&
-    bounds.bottom >= -85 && bounds.top <= 85 &&
-    bounds.left < bounds.right &&
-    bounds.bottom < bounds.top &&
-    uploadedRaster.crs === 'EPSG:4326'
+  const coverageAcres = canViewRaster(uploadedRaster)
       ? (6371008.8 ** 2 *
           Math.abs((bounds.right - bounds.left) * radians) *
           Math.abs(
@@ -230,6 +241,16 @@ function HeatmapMap({
             Math.sin(bounds.bottom * radians)
           )) / 4046.8564224
       : null
+
+  const handleBasemapChange = (nextBasemap) => {
+    if (!mapReady || !mapRef.current || nextBasemap === basemap) return
+
+    setHoveredPixel(null)
+    mapRef.current.setStyle(
+      nextBasemap === 'satellite' ? satelliteStyle : streetStyle
+    )
+    setBasemap(nextBasemap)
+  }
 
   const handleModeChange = (mode) => {
     setHoveredPixel(null)
@@ -286,6 +307,31 @@ function HeatmapMap({
             Uploaded Raster
           </button>
         </div>
+      </div>
+
+      <div className="heatmap-mode-controls"
+        style={{ marginBottom: '12px', alignItems: 'center' }}>
+        <span>Basemap:</span>
+
+        <button
+          type="button"
+          className="heatmap-mode-button"
+          aria-pressed={basemap === 'street'}
+          disabled={!mapReady}
+          onClick={() => handleBasemapChange('street')}
+        >
+          Street Map
+        </button>
+
+        <button
+          type="button"
+          className="heatmap-mode-button"
+          aria-pressed={basemap === 'satellite'}
+          disabled={!mapReady}
+          onClick={() => handleBasemapChange('satellite')}
+        >
+          Satellite Map
+        </button>
       </div>
 
       <div className="heatmap-map-container">
