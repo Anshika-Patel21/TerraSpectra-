@@ -14,6 +14,7 @@ from app.services.raster_tiling_service import tile_raster
 
 from app.services.raster_service import inspect_raster
 from app.services.model_adapter_3dcnn import RGB3DCNNModelAdapter
+from app.services.hyperspectral_3dcnn_adapter import Hyperspectral3DCNNAdapter
 
 app = FastAPI(
     title="TerraSpectra API",
@@ -22,6 +23,7 @@ app = FastAPI(
 )
 
 model_adapter = RGB3DCNNModelAdapter()
+hyperspectral_adapter = Hyperspectral3DCNNAdapter()
 
 
 @app.get("/")
@@ -205,3 +207,39 @@ async def tile_raster_endpoint(
             status_code=400,
             detail=str(e)
         )
+
+
+@app.post("/predict-hyperspectral")
+async def predict_hyperspectral(
+    file: UploadFile = File(...),
+    row: int = Query(..., ge=0),
+    col: int = Query(..., ge=0)
+):
+    if not file.filename or Path(file.filename).suffix.lower() != ".mat":
+        raise HTTPException(
+            status_code=400,
+            detail="Please upload a Salinas .mat hyperspectral file"
+        )
+
+    contents = await file.read()
+
+    if not contents:
+        raise HTTPException(status_code=400, detail="Empty file uploaded")
+
+    temp_path = None
+
+    try:
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".mat") as temp:
+            temp.write(contents)
+            temp_path = temp.name
+
+        result = hyperspectral_adapter.predict_from_mat(temp_path, row, col)
+        result["filename"] = file.filename
+        return result
+
+    except (ValueError, FileNotFoundError) as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    finally:
+        if temp_path and os.path.exists(temp_path):
+            os.remove(temp_path)
