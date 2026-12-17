@@ -138,11 +138,11 @@ useEffect(() => {
           <section className="map-section">
             <div className="section-heading">
               <div>
-                <h2>Geospatial Risk Overview</h2>
-                <p>Pixel-level crop risk visualization</p>
+                <h2>{mapMode === 'uploaded' ? 'Uploaded Raster Overview' : mapMode === 'raster' ? 'Raster Validation Overview' : 'Geospatial Risk Overview'}</h2>
+                <p>{mapMode === 'uploaded' ? 'Uploaded raster boundary visualization' : mapMode === 'raster' ? 'Geospatial tile boundary validation' : 'Sample crop risk visualization'}</p>
               </div>
 
-              <span className="demo-label">SAMPLE MAP</span>
+              <span className="demo-label">{mapMode === 'uploaded' ? 'UPLOADED DATA' : mapMode === 'raster' ? 'VALIDATION' : 'DEMO DATA'}</span>
             </div>
 
             {mapMode === 'risk' && (
@@ -188,10 +188,10 @@ useEffect(() => {
   <>
     <div className="page-heading">
       <div>
-        <h1>Geospatial Risk Map</h1>
-        <p>Explore crop risk across monitored farm zones</p>
+        <h1>{mapMode === 'uploaded' ? 'Uploaded Raster Coverage' : mapMode === 'raster' ? 'Raster Tile Validation' : 'Geospatial Risk Map'}</h1>
+        <p>{mapMode === 'uploaded' ? 'Explore uploaded raster boundaries and coverage' : mapMode === 'raster' ? 'Inspect geospatial tile alignment and boundaries' : 'Explore sample crop risk across farm zones'}</p>
       </div>
-      <span className="demo-label">SAMPLE MAP</span>
+      <span className="demo-label">{mapMode === 'uploaded' ? 'UPLOADED DATA' : mapMode === 'raster' ? 'VALIDATION' : 'DEMO DATA'}</span>
     </div>
 
     {mapMode === 'risk' && (
