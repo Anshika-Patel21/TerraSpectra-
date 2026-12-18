@@ -262,11 +262,7 @@ model = Hybrid3DCNNDeiT(
 
     embed_dim=192,
 
-    num_heads=3,
-
-    num_layers=12,
-
-    mlp_dim=768,
+   
 
     cnn_checkpoint_path=str(CNN_CKPT),
 
