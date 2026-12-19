@@ -161,7 +161,7 @@ Invalid geographic metadata does not prevent otherwise valid raster inspection.
 - Technical demonstration video.
 - Product demonstration video.
 - Final source control synchronization.
-- Approved merge into the main branch.
+- Final merge tracked in [pull request #13](https://github.com/Anshika-Patel21/TerraSpectra-/pull/13).
 
 ## 13. Conclusion
 
@@ -239,7 +239,7 @@ Real Salinas cube shape: 512 × 217 × 204; ground-truth shape: 512 × 217. Thre
 - Regression: 19/19 backend unit tests, `pip check`, frontend ESLint and production build passed.
 - RGB labelled sample `leaf blight001.jpg`: Leaf blight, 49.91% confidence; scores match earlier reported inference. A visually healthy-looking external image was classified as Esca with 60.73% confidence; its ground truth was not confirmed, highlighting the need for out-of-distribution validation.
 - Synthetic GeoTIFF inspection: 64 × 64 × 204, EPSG:4326, spectral profile and zero mean-value outliers as observed.
-- Remaining manual checks (standalone real-data prediction, invalid input, GIS and timeline) were reported completed by the integrator; this report does not invent unrecorded class outputs or numeric results.
+- Remaining manual checks (standalone real-data prediction, invalid input, GIS and timeline) were confirmed passed by the integrator on December 20, 2026 (IST); the standalone class output and confidence were not separately logged in this report.
 
 ### Final Hybrid Acceptance Checklist
 

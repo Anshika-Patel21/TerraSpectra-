@@ -101,12 +101,12 @@ TerraSpectra/
 
 ## Local Setup
 
-Clone the repository and select the integrated development branch.
+Clone the repository and select the final integrated main branch.
 
 ```bash
 git clone https://github.com/Anshika-Patel21/TerraSpectra-.git
 cd TerraSpectra-
-git checkout integration-midweek
+git checkout main
 ```
 
 ### Backend (Windows PowerShell)
