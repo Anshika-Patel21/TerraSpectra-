@@ -132,13 +132,17 @@ class HyperspectralHybridAdapter:
         return cube
 
     def normalize_cube(self, cube):
+        """
+        Apply the same per-band standardization
+        used during hybrid model training.
+        """
 
-        band_min = cube.min(axis=(0, 1), keepdims=True)
-        band_max = cube.max(axis=(0, 1), keepdims=True)
+        mean = cube.mean(axis=(0, 1), keepdims=True)
+
+        std = cube.std(axis=(0, 1), keepdims=True)
 
         normalized = (
-            (cube - band_min) /
-            (band_max - band_min + 1e-8)
+            (cube - mean) / np.maximum(std, 1e-6)
         )
 
         return normalized.astype(np.float32)

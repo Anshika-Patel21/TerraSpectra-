@@ -1,0 +1,120 @@
+{
+    "best_validation_accuracy": 0.9921172558196822,
+    "test_accuracy": 0.9902709359605911,
+    "classification_report": {
+        "0": {
+            "precision": 1.0,
+            "recall": 0.9767441860465116,
+            "f1-score": 0.9882352941176471,
+            "support": 301.0
+        },
+        "1": {
+            "precision": 0.9876325088339223,
+            "recall": 1.0,
+            "f1-score": 0.9937777777777778,
+            "support": 559.0
+        },
+        "2": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1-score": 1.0,
+            "support": 296.0
+        },
+        "3": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1-score": 1.0,
+            "support": 209.0
+        },
+        "4": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1-score": 1.0,
+            "support": 402.0
+        },
+        "5": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1-score": 1.0,
+            "support": 594.0
+        },
+        "6": {
+            "precision": 1.0,
+            "recall": 0.9981378026070763,
+            "f1-score": 0.9990680335507922,
+            "support": 537.0
+        },
+        "7": {
+            "precision": 0.9687319050376375,
+            "recall": 0.9893554109994086,
+            "f1-score": 0.9789350497366881,
+            "support": 1691.0
+        },
+        "8": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1-score": 1.0,
+            "support": 931.0
+        },
+        "9": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1-score": 1.0,
+            "support": 492.0
+        },
+        "10": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1-score": 1.0,
+            "support": 160.0
+        },
+        "11": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1-score": 1.0,
+            "support": 289.0
+        },
+        "12": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1-score": 1.0,
+            "support": 137.0
+        },
+        "13": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1-score": 1.0,
+            "support": 160.0
+        },
+        "14": {
+            "precision": 0.9829545454545454,
+            "recall": 0.9514207149404217,
+            "f1-score": 0.9669306008383791,
+            "support": 1091.0
+        },
+        "15": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1-score": 1.0,
+            "support": 271.0
+        },
+        "accuracy": 0.9902709359605911,
+        "macro avg": {
+            "precision": 0.9962074349578816,
+            "recall": 0.9947286321620886,
+            "f1-score": 0.9954341722513302,
+            "support": 8120.0
+        },
+        "weighted avg": {
+            "precision": 0.9903467528260734,
+            "recall": 0.9902709359605911,
+            "f1-score": 0.9902439150176572,
+            "support": 8120.0
+        }
+    },
+    "train_samples": 37890,
+    "validation_samples": 8119,
+    "test_samples": 8120,
+    "split_type": "Stratified random pixel split",
+    "spatial_leakage_warning": "Random pixel splits may have spatial autocorrelation and do not establish spatially independent generalization."
+}
