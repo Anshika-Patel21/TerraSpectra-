@@ -1,74 +1,222 @@
-# TerraSpectra 🌱
-### Hyperspectral Crop Disease Forecasting
+# TerraSpectra
+
+### Hyperspectral Crop Disease Forecasting and Geospatial Intelligence
 
 **Domain:** Precision Agriculture & Advanced Computer Vision
 
 ## Overview
 
-TerraSpectra is an AI-powered precision agriculture platform designed to identify early crop disease indicators using hyperspectral satellite imagery.
+TerraSpectra is an AI-powered precision agriculture platform designed to support crop disease monitoring, hyperspectral raster analysis and geospatial visualization.
 
-Unlike conventional RGB-based crop monitoring, TerraSpectra analyzes hundreds of spectral bands to detect subtle changes in plant reflectance before visible symptoms emerge.
+The project aims to identify early crop stress indicators using hyperspectral imagery and a hybrid 3D-CNN and Vision Transformer architecture.
 
-## Objectives
+The current integrated prototype combines RGB grapevine disease classification, standalone and hybrid 204-band hyperspectral crop and land-cover classification, GeoTIFF inspection, exploratory spectral analysis and an interactive GIS dashboard. The trained hybrid 3D-CNN + DeiT checkpoint has been integrated and successfully tested on labelled real Salinas pixels through the Windows CPU backend, REST API and React interface.
 
-- Process hyperspectral satellite imagery.
-- Perform spectral preprocessing and dimensionality reduction.
-- Develop a hybrid 3D-CNN and Vision Transformer architecture.
-- Predict healthy and chemically stressed crop regions.
-- Provide geospatial disease-risk visualization.
-- Deliver predictions through a FastAPI inference service.
+## Implemented Features
+
+### Machine Learning
+- RGB grapevine disease classification using a trained 3D-CNN.
+- Four classes: Black Rot, Esca, Healthy and Leaf Blight.
+- Prediction confidence and class probabilities.
+- Separate RGB DeiT-Tiny Vision Transformer model evaluation.
+- Standalone PyTorch 3D-CNN for 16 Salinas crop and land-cover classes, using a 9 × 9 spatial patch across 204 spectral bands.
+- Trained hybrid 3D-CNN + DeiT inference on 16 Salinas crop and land-cover classes, with strict checkpoint restoration.
+
+### Backend
+- FastAPI inference and health monitoring, including RGB and hyperspectral classification routes.
+- GeoTIFF metadata extraction using Rasterio.
+- Raster dimensions, spectral bands, CRS, resolution and geographic bounds.
+- Sampled spectral band statistics.
+- Raster tiling and stitching functionality.
+
+### Frontend and GIS
+- Interactive React dashboard with six navigation sections.
+- Street and satellite basemap switching.
+- Deck.gl geospatial polygon overlays.
+- Demonstration crop risk heatmap and zone-level filtering.
+- Raster tile boundary validation.
+- Hyperspectral GeoTIFF upload and metadata inspection.
+- MATLAB (.mat) cube upload, pixel row/column inputs, model selection and classification results.
+- Dynamic uploaded raster boundary visualization.
+- Estimated geographic coverage in acres.
+- Spectral profile visualization and exploratory outlier detection.
+- Historical raster inspection timeline with local browser persistence.
+- Shared geographic coordinate validation.
+- Light and dark themes.
+- Live backend health indicator.
+- Clear distinction between demonstration data and uploaded raster metadata.
 
 ## Technology Stack
 
 | Component | Technologies |
 |---|---|
-| Deep Learning | PyTorch |
+| Deep Learning | TensorFlow, Keras, PyTorch |
 | Computer Vision | 3D-CNN, Vision Transformer |
 | Geospatial Processing | Rasterio, GDAL |
 | Data Processing | NumPy, Pandas, Scikit-learn |
-| Backend | FastAPI |
-| Frontend | React, Deck.gl |
-| Visualization | Plotly, Mapbox |
+| Backend | FastAPI, Uvicorn |
+| Frontend | React, Vite |
+| GIS Visualization | Deck.gl, MapLibre GL |
+| Basemaps | OpenFreeMap, Esri World Imagery |
 | Version Control | Git, GitHub |
+
+## System Architecture
+
+```text
+                       React Dashboard
+                              |
+                            FastAPI
+         +--------------------+---------------------+
+         |                    |                     |
+    RGB leaf image      204-band MATLAB cube    GeoTIFF raster
+         |                    |                     |
+    RGB 3D-CNN         Hyperspectral 3D-CNN      Rasterio
+         |             or 3D-CNN + DeiT*           |
+         |                    |              Metadata / spectra
+    Disease class      Crop / land-cover class      |
+    + confidence       + confidence           GIS / history
+
+* Hybrid inference requires the trained hybrid checkpoint.
+```
 
 ## Project Structure
 
 ```text
 TerraSpectra/
-├── data/
-├── ml/
-│   ├── preprocessing/
-│   ├── models/
-│   ├── training/
-│   └── evaluation/
-├── backend/
-│   ├── app/
-│   ├── api/
-│   └── services/
-├── frontend/
-├── notebooks/
-├── docs/
-├── tests/
-├── requirements.txt
-└── README.md
+|-- backend/
+|   |-- app/
+|   |-- docs/
+|   |-- models/
+|   |-- tests/
+|-- frontend/
+|   |-- src/
+|-- data/
+|-- models/
+|-- notebooks/
+|-- reports/
+|-- src/
+|-- docs/
+|-- README.md
 ```
 
-## Development Roadmap
+## Local Setup
 
-| Week | Milestone |
+Clone the repository and select the final integrated main branch.
+
+```bash
+git clone https://github.com/Anshika-Patel21/TerraSpectra-.git
+cd TerraSpectra-
+git checkout main
+```
+
+### Backend (Windows PowerShell)
+
+```powershell
+cd backend
+python -m venv venv
+.\venv\Scripts\python.exe -m pip install -r requirements.txt
+.\venv\Scripts\python.exe -m uvicorn app.main:app --port 8000
+```
+
+The backend expects these model files:
+
+- `backend/models/terraspectra_rgb_3dcnn_best.keras` — RGB classifier.
+- `backend/models/terraspectra_3dcnn_best.pth` — standalone Salinas classifier (loaded at startup).
+- `backend/models/terraspectra_hybrid_3dcnn_deit_best.pth` — trained hybrid checkpoint (included).
+- `models/terraspectra_deit_tiny_best/` — pretrained Vision Transformer assets and configuration; hybrid inference uses the configuration and restores the complete trained checkpoint.
+
+The hybrid route returns HTTP 503 when its trained checkpoint is unavailable. Hybrid checkpoint restoration and inference passed in the existing Windows Python 3.11 / CPU environment (PyTorch 2.16.0, Transformers 4.51.3). A fresh-environment install still needs independent verification.
+
+Backend health: http://localhost:8000/health
+
+API documentation: http://localhost:8000/docs
+
+### Frontend
+
+Open another terminal:
+
+```powershell
+cd frontend
+npm.cmd ci
+npm.cmd run dev
+```
+
+Dashboard: http://localhost:5173
+
+The backend also supports the local frontend development origin on port 5174.
+
+## API Endpoints
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | /health | Backend health status |
+| POST | /predict | RGB crop disease classification |
+| POST | /inspect-raster | GeoTIFF metadata and spectral statistics |
+| POST | /tile-raster | Raster tile extraction (ZIP) |
+| POST | /predict-hyperspectral?row=15&col=15 | Standalone Salinas pixel classification |
+| POST | /predict-hyperspectral-hybrid?row=15&col=15 | Hybrid pixel classification; checkpoint required |
+
+All prediction and raster upload routes use multipart form field `file`. The hyperspectral routes accept 204-band MATLAB cubes, with zero-based row and column indices. These are pixel coordinates, not GPS coordinates. GeoTIFF inspection is a separate workflow.
+
+## Validation Results
+
+| Test | Result |
 |---|---|
-| Week 1 | Hyperspectral data ingestion and PCA |
-| Week 2 | Hybrid 3D-CNN development |
-| Mid Review | Memory and geospatial validation |
-| Week 3 | Vision Transformer integration |
-| Week 4 | FastAPI inference, tiling and dashboard integration |
-| Final Review | Complete agricultural intelligence platform |
+| Backend unit tests | 19/19 passed |
+| System acceptance tests | 10/10 passed |
+| Raster validation tests | 5/5 passed |
+| Satellite basemap regression tests | 5/5 passed |
+| Dynamic GIS label tests | 6/6 passed |
+| Frontend ESLint | Passed |
+| Frontend production build | Passed |
+| Python dependency consistency | Passed |
+| RGB API integration dataset | 40/40 requests processed |
+| RGB API classification accuracy on test subset | 82.5% (33/40) |
+| RGB 3D-CNN reported held-out test accuracy | 88.10% |
+| Synthetic hyperspectral inspection | 204 bands successfully inspected |
+| Synthetic spectral anomaly | Injected band 100 detected |
+| Synthetic raster coverage | Approximately 115.04 acres |
+| Standalone hyperspectral API smoke test | HTTP 200 on synthetic 32 × 32 × 204 cube |
+| Missing hybrid checkpoint handling (prior revision) | HTTP 503 as expected |
+| Hybrid model restoration | Passed with strict state-dict loading |
+| Real Salinas hybrid smoke test | 3/3 labelled pixels correctly classified |
+| Hybrid REST API and frontend | HTTP 200; Grapes Untrained, class 8, confidence 99.99% |
+| Hybrid reported best validation accuracy | 99.21% |
+| Hybrid reported random-pixel test accuracy | 99.03% (8,120 pixels) |
 
-## Team Development
+The RGB API test subset is not an independent external validation dataset. The synthetic hyperspectral smoke test verifies data flow, not accuracy. The real Salinas hybrid smoke test is a separate three-pixel check, not a new accuracy measurement. The supplied hybrid metrics use a stratified random pixel split of one scene; spatial autocorrelation and overlapping patches mean these do not establish spatially independent generalization. See [final integration evidence](docs/FINAL_INTEGRATION_REPORT.md) and [hybrid evaluation metrics](backend/hybrid_salinas_metrics.json).
 
-Development follows a modular architecture with separate branches for ML, backend and frontend contributions.
+## Team Contributions
+
+| Member | Responsibility |
+|---|---|
+| Anshika | Frontend, GIS dashboard and system integration |
+| Alphia | Backend, API, geospatial processing and hyperspectral models |
+| Nainesh | RGB machine learning, data preparation and model evaluation |
+
+## Current Limitations
+
+- The integrated disease classifier currently operates on RGB images.
+- Hyperspectral classification currently predicts Salinas crop and land-cover categories, not diseases. Early disease forecasting remains unvalidated.
+- RGB predictions can be unreliable on images outside the training distribution; Leaf Blight recall was 40.82% on the reported held-out test.
+- The hybrid evaluation uses a random pixel split from a single scene; spatially independent and external evaluation remain future work.
+- Spectral outliers are exploratory indicators, not validated chemical stress or disease predictions.
+- Demonstration risk zones and analytics use sample data.
+- GIS visualization currently supports valid EPSG:4326 raster bounds.
+- Acreage represents estimated bounding-box coverage, not disease-affected area.
+- Historical records represent inspection dates rather than satellite acquisition dates.
+- Historical records are stored locally in the browser.
+- Raster uploads currently have a 50 MiB frontend limit.
+- Multi-GB raster processing and GPU inference performance require further validation.
+- Satellite imagery availability depends on external services; production licensing requires verification.
+- Fresh-environment dependency installation requires independent verification.
+
+## Documentation
+
+Additional technical documentation, model evaluations, dataset information and integration contracts are available in the docs and backend/docs directories.
 
 ## Project Status
 
-🚧 Under Development
+Integrated prototype tested successfully on the local development environment.
 
+The standalone hyperspectral inference pipeline is integrated and smoke-tested. The trained hybrid endpoint is operational and validated through real-data smoke tests, REST API and frontend. Full hyperspectral disease forecasting remains a research objective requiring disease-labelled spectral and temporal data.

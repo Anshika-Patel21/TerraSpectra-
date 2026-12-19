@@ -8,6 +8,40 @@ from scipy.io import loadmat
 from models.hyperspectral_hybrid import Hybrid3DCNNDeiT
 
 
+# The trained checkpoint uses Transformers 5 parameter names. Transformers 4
+# has equivalent layers with different names. Rename only those exact modules.
+_VIT_MODULE_NAMES = {
+    "attention.q_proj": "attention.attention.query",
+    "attention.k_proj": "attention.attention.key",
+    "attention.v_proj": "attention.attention.value",
+    "attention.o_proj": "attention.output.dense",
+    "mlp.fc1": "intermediate.dense",
+    "mlp.fc2": "output.dense",
+}
+
+
+def _compatible_state_dict(state_dict, target_keys):
+    target_keys = set(target_keys)
+    aliases = {
+        **_VIT_MODULE_NAMES,
+        **{old: new for new, old in _VIT_MODULE_NAMES.items()},
+    }
+    converted = {}
+    for key, value in state_dict.items():
+        destination = key
+        if key not in target_keys and key.startswith("hf_layers."):
+            prefix, index, relative = key.split(".", 2)
+            module, parameter = relative.rsplit(".", 1)
+            if module in aliases:
+                candidate = f"{prefix}.{index}.{aliases[module]}.{parameter}"
+                if candidate in target_keys:
+                    destination = candidate
+        if destination in converted:
+            raise RuntimeError(f"Duplicate hybrid checkpoint key: {destination}")
+        converted[destination] = value
+    return converted
+
+
 class HyperspectralHybridAdapter:
 
     def __init__(self):
@@ -73,7 +107,8 @@ class HyperspectralHybridAdapter:
         model = Hybrid3DCNNDeiT(
             num_classes=16,
             cnn_checkpoint_path=str(self.cnn_checkpoint),
-            deit_dir=str(self.deit_directory)
+            deit_dir=str(self.deit_directory),
+            load_pretrained_deit=False,
         )
 
         checkpoint = torch.load(
@@ -89,6 +124,8 @@ class HyperspectralHybridAdapter:
         else:
             state_dict = checkpoint
 
+        state_dict = _compatible_state_dict(state_dict, model.state_dict().keys())
+        # Fail on any missing, unexpected or shape-mismatched parameter.
         model.load_state_dict(state_dict, strict=True)
 
         model.to(self.device)
@@ -132,13 +169,17 @@ class HyperspectralHybridAdapter:
         return cube
 
     def normalize_cube(self, cube):
+        """
+        Apply the same per-band standardization
+        used during hybrid model training.
+        """
 
-        band_min = cube.min(axis=(0, 1), keepdims=True)
-        band_max = cube.max(axis=(0, 1), keepdims=True)
+        mean = cube.mean(axis=(0, 1), keepdims=True)
+
+        std = cube.std(axis=(0, 1), keepdims=True)
 
         normalized = (
-            (cube - band_min) /
-            (band_max - band_min + 1e-8)
+            (cube - mean) / np.maximum(std, 1e-6)
         )
 
         return normalized.astype(np.float32)

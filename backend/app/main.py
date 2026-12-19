@@ -6,6 +6,7 @@ import zipfile
 from pathlib import Path
 
 from fastapi import FastAPI, UploadFile, File, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 
@@ -25,6 +26,14 @@ app = FastAPI(
     title="TerraSpectra API",
     description="Backend service for hyperspectral crop analysis",
     version="1.0.0"
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173", "http://localhost:5174"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 

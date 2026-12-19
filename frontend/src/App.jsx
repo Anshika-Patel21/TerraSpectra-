@@ -1,9 +1,12 @@
+import HistoricalTimeline from './components/HistoricalTimeline'
 
 import './App.css'
 import { useEffect, useMemo, useState } from 'react'
 import FarmSummary from './components/FarmSummary'
 import ChemicalAnomalies from './components/ChemicalAnomalies'
-
+import ImagePrediction from './components/ImagePrediction'
+import HyperspectralPrediction from './components/HyperspectralPrediction'
+import RasterUpload from './components/RasterUpload'
 import HeatmapMap from './components/HeatmapMap'
 import Sidebar from './components/Sidebar'
 import Header from './components/Header'
@@ -30,20 +33,35 @@ useEffect(() => {
 }, [riskFilter])
   const [selectedZone, setSelectedZone] = useState(null)
   const [activeTab, setActiveTab] = useState('Overview')
-  const [showDataLabels, setShowDataLabels] = useState(() => {
-  return localStorage.getItem('terraSpectraShowDataLabels') !== 'false'
-})
+  const [mapMode, setMapMode] = useState('risk')
+  const [uploadedRaster, setUploadedRaster] = useState(null)
+
+  const [rasterHistory, setRasterHistory] = useState(() => {
+    try {
+      const saved = JSON.parse(
+        localStorage.getItem('terraSpectraRasterHistory') || '[]'
+      )
+      return Array.isArray(saved) ? saved : []
+    } catch {
+      return []
+    }
+  })
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        'terraSpectraRasterHistory',
+        JSON.stringify(rasterHistory)
+      )
+    } catch (error) {
+      console.warn('Unable to persist raster history:', error)
+    }
+  }, [rasterHistory])
 
   const [theme, setTheme] = useState(() => {
   return localStorage.getItem('terraSpectraTheme') || 'dark'
 })
 
-useEffect(() => {
-  localStorage.setItem(
-    'terraSpectraShowDataLabels',
-    String(showDataLabels)
-  )
-}, [showDataLabels])
 useEffect(() => {
   localStorage.setItem('terraSpectraTheme', theme)
 }, [theme])
@@ -60,16 +78,17 @@ useEffect(() => {
     }
   }, [riskFilter])
 
-  useEffect(() => {
-    if (
-      selectedZone &&
-      !filteredZones.features.some(
-        (feature) => feature.properties.id === selectedZone.id
-      )
-    ) {
-      setSelectedZone(null)
-    }
-  }, [filteredZones, selectedZone])
+  const handleRiskFilterChange = (risk) => {
+  setRiskFilter(risk)
+
+  if (
+    selectedZone &&
+    risk !== 'All' &&
+    selectedZone.risk !== risk
+  ) {
+    setSelectedZone(null)
+  }
+}
 
   return (
     <div className={`dashboard ${theme}`}>
@@ -90,9 +109,7 @@ useEffect(() => {
               <p>Hyperspectral Crop Monitoring & Risk Analysis</p>
             </div>
 
-             {showDataLabels && (
-  <span className="demo-label">SAMPLE MAP</span>
-)}
+             <span className="demo-label">SAMPLE MAP</span>
           </div>
 
           <div className="metrics-grid">
@@ -122,32 +139,35 @@ useEffect(() => {
           <section className="map-section">
             <div className="section-heading">
               <div>
-                <h2>Geospatial Risk Overview</h2>
-                <p>Pixel-level crop risk visualization</p>
+                <h2>{mapMode === 'uploaded' ? 'Uploaded Raster Overview' : mapMode === 'raster' ? 'Raster Validation Overview' : 'Geospatial Risk Overview'}</h2>
+                <p>{mapMode === 'uploaded' ? 'Uploaded raster boundary visualization' : mapMode === 'raster' ? 'Geospatial tile boundary validation' : 'Sample crop risk visualization'}</p>
               </div>
 
-              {showDataLabels && (
-                <span className="demo-label">SAMPLE MAP</span>
-        )}
+              <span className="demo-label">{mapMode === 'uploaded' ? 'UPLOADED DATA' : mapMode === 'raster' ? 'VALIDATION' : 'DEMO DATA'}</span>
             </div>
 
-            <div className="risk-filter-controls">
+            {mapMode === 'risk' && (
+<div className="risk-filter-controls">
               <span>Filter risk:</span>
 
               {['All', 'Low', 'Medium', 'High'].map((risk) => (
                 <button
                   key={risk}
                   className={riskFilter === risk ? 'active' : ''}
-                  onClick={() => setRiskFilter(risk)}
+                  onClick={() => handleRiskFilterChange(risk)}
                 >
                   {risk}
                 </button>
               ))}
             </div>
+)}
 
             <HeatmapMap
               riskFilter={riskFilter}
               onZoneSelect={setSelectedZone}
+              mapMode={mapMode}
+              onMapModeChange={setMapMode}
+              uploadedRaster={uploadedRaster}
             />
           </section>
 
@@ -159,7 +179,9 @@ useEffect(() => {
 
           <ForecastChart zones={filteredZones} />
 
-          <ZonePrediction selectedZone={selectedZone} />
+          {mapMode === 'risk' && (
+<ZonePrediction selectedZone={selectedZone} />
+)}
           </>
 )}
 
@@ -167,33 +189,38 @@ useEffect(() => {
   <>
     <div className="page-heading">
       <div>
-        <h1>Geospatial Risk Map</h1>
-        <p>Explore crop risk across monitored farm zones</p>
+        <h1>{mapMode === 'uploaded' ? 'Uploaded Raster Coverage' : mapMode === 'raster' ? 'Raster Tile Validation' : 'Geospatial Risk Map'}</h1>
+        <p>{mapMode === 'uploaded' ? 'Explore uploaded raster boundaries and coverage' : mapMode === 'raster' ? 'Inspect geospatial tile alignment and boundaries' : 'Explore sample crop risk across farm zones'}</p>
       </div>
-      {showDataLabels && (
-  <span className="demo-label">SAMPLE MAP</span>
-)}
+      <span className="demo-label">{mapMode === 'uploaded' ? 'UPLOADED DATA' : mapMode === 'raster' ? 'VALIDATION' : 'DEMO DATA'}</span>
     </div>
 
-    <div className="risk-filter-controls">
+    {mapMode === 'risk' && (
+<div className="risk-filter-controls">
       <span>Filter risk:</span>
       {['All', 'Low', 'Medium', 'High'].map((risk) => (
         <button
           key={risk}
           className={riskFilter === risk ? 'active' : ''}
-          onClick={() => setRiskFilter(risk)}
+          onClick={() => handleRiskFilterChange(risk)}
         >
           {risk}
         </button>
       ))}
     </div>
+)}
 
     <HeatmapMap
       riskFilter={riskFilter}
       onZoneSelect={setSelectedZone}
+              mapMode={mapMode}
+              onMapModeChange={setMapMode}
+              uploadedRaster={uploadedRaster}
     />
 
-    <ZonePrediction selectedZone={selectedZone} />
+    {mapMode === 'risk' && (
+<ZonePrediction selectedZone={selectedZone} />
+)}
   </>
 )}
 
@@ -204,9 +231,7 @@ useEffect(() => {
         <h1>Farm Analytics</h1>
         <p>Risk distribution and spectral anomaly indicators</p>
       </div>
-      {showDataLabels && (
-  <span className="demo-label">SAMPLE MAP</span>
-)}
+      <span className="demo-label">SAMPLE MAP</span>
     </div>
 
     <FarmSummary />
@@ -217,20 +242,47 @@ useEffect(() => {
     <ForecastChart zones={filteredZones} />
   </>
 )}
-
-{activeTab === 'Historical Data' && (
-  <div className="page-heading">
-    <div>
-      <h1>Historical Data</h1>
-      <p>Review historical crop health and disease trends</p>
-      <p>
-        Historical records are not yet connected.
-        This section will become available when dated
-        observations and prediction data are integrated.
-      </p>
-      <span className="demo-label">AWAITING DATA INTEGRATION</span>
+{activeTab === 'AI Disease Detection' && (
+  <>
+    <div className="page-heading">
+      <div>
+        <h1>AI Disease Detection</h1>
+        <p>Upload a crop image for AI-powered disease classification</p>
+      </div>
     </div>
-  </div>
+
+    <ImagePrediction />
+    <HyperspectralPrediction />
+    <RasterUpload
+      onInspection={(record) => {
+        setRasterHistory(previous => [...previous, record].slice(-20))
+      }}
+      onViewMap={(raster) => {
+        setUploadedRaster(raster)
+        setMapMode('uploaded')
+        setActiveTab('GIS Map')
+      }}
+    />
+  </>
+)}
+{activeTab === 'Historical Data' && (
+  <>
+    <div className="page-heading">
+      <div>
+        <h1>Historical Data</h1>
+        <p>Review previous raster inspections and spectral profiles</p>
+      </div>
+    </div>
+
+    <HistoricalTimeline
+      records={rasterHistory}
+      onViewMap={(raster) => {
+        setUploadedRaster(raster)
+        setMapMode('uploaded')
+        setActiveTab('GIS Map')
+      }}
+    />
+  </>
 )}
 
 
@@ -314,20 +366,15 @@ useEffect(() => {
         </div>
 
        <div className="settings-row">
-         <div>
-           <h3>Data Labels</h3>
-             <p>Show or hide synthetic data indicators</p>
-         </div>
+  <div>
+    <h3>Data Labels</h3>
+    <p>Synthetic data indicators remain visible for transparency</p>
+  </div>
 
-         <label className="settings-toggle">
-           <input
-             type="checkbox"
-             checked={showDataLabels}
-             onChange={(e) => setShowDataLabels(e.target.checked)}
-           />
-           <span>{showDataLabels ? 'Visible' : 'Hidden'}</span>
-         </label>
-       </div>
+  <span className="settings-status">
+    Always Visible
+  </span>
+</div>
       </section>
 
       <section className="settings-card">
@@ -348,9 +395,7 @@ useEffect(() => {
 
         <div className="settings-row">
           <h3>Data Mode</h3>
-          {showDataLabels && (
-  <span className="demo-label">SAMPLE MAP</span>
-)}
+          <span className="demo-label">SAMPLE MAP</span>
         </div>
       </section>
 
