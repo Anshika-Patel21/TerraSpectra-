@@ -37,6 +37,7 @@ class Hybrid3DCNNDeiT(nn.Module):
         dropout: float = 0.3,
         cnn_checkpoint_path: Optional[str] = None,
         deit_dir: Optional[str] = None,
+        load_pretrained_deit: bool = True,
     ):
 
         super().__init__()
@@ -141,7 +142,7 @@ class Hybrid3DCNNDeiT(nn.Module):
                 f"DeiT directory not found: {deit_dir}"
             )
 
-        self._try_load_hf_deit_encoder(deit_dir)
+        self._try_load_hf_deit_encoder(deit_dir, load_pretrained_deit)
 
         # --------------------------------------------------
         # 4. NEW 16-CLASS CLASSIFICATION HEAD
@@ -204,18 +205,30 @@ class Hybrid3DCNNDeiT(nn.Module):
     # LOAD PRETRAINED DEIT-TINY LAYERS
     # ======================================================
 
-    def _try_load_hf_deit_encoder(self, deit_dir: str) -> bool:
-        """Load pretrained DeiT-Tiny transformer layers."""
+    def _try_load_hf_deit_encoder(
+        self, deit_dir: str, load_pretrained: bool = True
+    ) -> bool:
+        """Construct the DeiT-Tiny encoder for training or checkpoint restore."""
 
         try:
-            from transformers import ViTModel
+            from transformers import ViTConfig, ViTModel
 
-            vit = ViTModel.from_pretrained(
-                deit_dir,
-                add_pooling_layer=False,
-            )
+            if load_pretrained:
+                vit = ViTModel.from_pretrained(
+                    deit_dir,
+                    add_pooling_layer=False,
+                )
+            else:
+                # Inference restores the complete trained hybrid state dict
+                # strictly before use. Do not reload the separate RGB weights.
+                config = ViTConfig.from_pretrained(deit_dir)
+                vit = ViTModel(config, add_pooling_layer=False)
 
-            self.hf_layers = vit.layers
+            # Transformers 5 exposes layers directly; 4.x uses encoder.layer.
+            if hasattr(vit, "layers"):
+                self.hf_layers = vit.layers
+            else:
+                self.hf_layers = vit.encoder.layer
             self.norm = vit.layernorm
 
             if len(self.hf_layers) != 12:
@@ -226,7 +239,8 @@ class Hybrid3DCNNDeiT(nn.Module):
             self.use_hf_encoder = True
 
             print(
-                "[Hybrid] Loaded pretrained DeiT-Tiny:",
+                "[Hybrid] Loaded pretrained DeiT-Tiny:" if load_pretrained
+                else "[Hybrid] Created DeiT-Tiny architecture for strict checkpoint restore:",
                 len(self.hf_layers),
                 "layers"
             )
