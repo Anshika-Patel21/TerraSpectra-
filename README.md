@@ -10,7 +10,7 @@ TerraSpectra is an AI-powered precision agriculture platform designed to support
 
 The project aims to identify early crop stress indicators using hyperspectral imagery and a hybrid 3D-CNN and Vision Transformer architecture.
 
-The current integrated prototype combines RGB grapevine disease classification, standalone 204-band hyperspectral crop and land-cover classification, GeoTIFF inspection, exploratory spectral analysis and an interactive GIS dashboard. The hybrid 3D-CNN + DeiT architecture and API are integrated; the trained hybrid checkpoint and its end-to-end validation are pending.
+The current integrated prototype combines RGB grapevine disease classification, standalone and hybrid 204-band hyperspectral crop and land-cover classification, GeoTIFF inspection, exploratory spectral analysis and an interactive GIS dashboard. The trained hybrid 3D-CNN + DeiT checkpoint has been integrated and successfully tested on labelled real Salinas pixels through the Windows CPU backend, REST API and React interface.
 
 ## Implemented Features
 
@@ -20,7 +20,7 @@ The current integrated prototype combines RGB grapevine disease classification, 
 - Prediction confidence and class probabilities.
 - Separate RGB DeiT-Tiny Vision Transformer model evaluation.
 - Standalone PyTorch 3D-CNN for 16 Salinas crop and land-cover classes, using a 9 × 9 spatial patch across 204 spectral bands.
-- Hybrid 3D-CNN + DeiT architecture and inference adapter; trained hybrid weights not yet available.
+- Trained hybrid 3D-CNN + DeiT inference on 16 Salinas crop and land-cover classes, with strict checkpoint restoration.
 
 ### Backend
 - FastAPI inference and health monitoring, including RGB and hyperspectral classification routes.
@@ -122,10 +122,10 @@ The backend expects these model files:
 
 - `backend/models/terraspectra_rgb_3dcnn_best.keras` — RGB classifier.
 - `backend/models/terraspectra_3dcnn_best.pth` — standalone Salinas classifier (loaded at startup).
-- `backend/models/terraspectra_hybrid_3dcnn_deit_best.pth` — trained hybrid checkpoint (pending).
-- `models/terraspectra_deit_tiny_best/` — pretrained Vision Transformer assets needed by the current hybrid loader.
+- `backend/models/terraspectra_hybrid_3dcnn_deit_best.pth` — trained hybrid checkpoint (included).
+- `models/terraspectra_deit_tiny_best/` — pretrained Vision Transformer assets and configuration; hybrid inference uses the configuration and restores the complete trained checkpoint.
 
-The hybrid route returns HTTP 503 when its trained checkpoint is unavailable. A fresh-environment install and hybrid dependency compatibility still need validation; the earlier local dependency checks passed.
+The hybrid route returns HTTP 503 when its trained checkpoint is unavailable. Hybrid checkpoint restoration and inference passed in the existing Windows Python 3.11 / CPU environment (PyTorch 2.16.0, Transformers 4.51.3). A fresh-environment install still needs independent verification.
 
 Backend health: http://localhost:8000/health
 
@@ -177,10 +177,14 @@ All prediction and raster upload routes use multipart form field `file`. The hyp
 | Synthetic spectral anomaly | Injected band 100 detected |
 | Synthetic raster coverage | Approximately 115.04 acres |
 | Standalone hyperspectral API smoke test | HTTP 200 on synthetic 32 × 32 × 204 cube |
-| Missing hybrid checkpoint handling | HTTP 503 as expected |
-| Standalone/hybrid frontend integration checks | 5/5 passed (including unavailable checkpoint handling) |
+| Missing hybrid checkpoint handling (prior revision) | HTTP 503 as expected |
+| Hybrid model restoration | Passed with strict state-dict loading |
+| Real Salinas hybrid smoke test | 3/3 labelled pixels correctly classified |
+| Hybrid REST API and frontend | HTTP 200; Grapes Untrained, class 8, confidence 99.99% |
+| Hybrid reported best validation accuracy | 99.21% |
+| Hybrid reported random-pixel test accuracy | 99.03% (8,120 pixels) |
 
-The RGB API test subset is not an independent external validation dataset. The synthetic hyperspectral smoke test verifies data flow, not accuracy; real Salinas validation and trained hybrid evaluation are still pending.
+The RGB API test subset is not an independent external validation dataset. The synthetic hyperspectral smoke test verifies data flow, not accuracy. The real Salinas hybrid smoke test is a separate three-pixel check, not a new accuracy measurement. The supplied hybrid metrics use a stratified random pixel split of one scene; spatial autocorrelation and overlapping patches mean these do not establish spatially independent generalization. See [final integration evidence](docs/FINAL_INTEGRATION_REPORT.md) and [hybrid evaluation metrics](backend/hybrid_salinas_metrics.json).
 
 ## Team Contributions
 
@@ -194,7 +198,8 @@ The RGB API test subset is not an independent external validation dataset. The s
 
 - The integrated disease classifier currently operates on RGB images.
 - Hyperspectral classification currently predicts Salinas crop and land-cover categories, not diseases. Early disease forecasting remains unvalidated.
-- Trained hybrid checkpoint, consistent training/inference preprocessing, compatible model assets and real-data evaluation are pending.
+- RGB predictions can be unreliable on images outside the training distribution; Leaf Blight recall was 40.82% on the reported held-out test.
+- The hybrid evaluation uses a random pixel split from a single scene; spatially independent and external evaluation remain future work.
 - Spectral outliers are exploratory indicators, not validated chemical stress or disease predictions.
 - Demonstration risk zones and analytics use sample data.
 - GIS visualization currently supports valid EPSG:4326 raster bounds.
@@ -214,4 +219,4 @@ Additional technical documentation, model evaluations, dataset information and i
 
 Integrated prototype tested successfully on the local development environment.
 
-The standalone hyperspectral inference pipeline is integrated and smoke-tested. The hybrid endpoint awaits trained weights and validation. Full hyperspectral disease forecasting remains a research objective requiring disease-labelled spectral and temporal data.
+The standalone hyperspectral inference pipeline is integrated and smoke-tested. The trained hybrid endpoint is operational and validated through real-data smoke tests, REST API and frontend. Full hyperspectral disease forecasting remains a research objective requiring disease-labelled spectral and temporal data.

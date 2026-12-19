@@ -5,7 +5,7 @@
 Project: TerraSpectra
 Domain: Precision Agriculture and Advanced Computer Vision
 Integration Branch: integration-midweek
-Validation Period: 16–18 December 2026
+Validation Period: 16–20 December 2026 (IST)
 
 ## 2. Integration Objective
 
@@ -29,7 +29,7 @@ The long-term objective is hyperspectral crop disease forecasting using a hybrid
 - Prediction confidence and class probabilities.
 - Separate RGB Vision Transformer evaluation.
 - Standalone hyperspectral 3D-CNN checkpoint for 16 Salinas crop and land-cover classes.
-- Hybrid 3D-CNN + DeiT architecture and API adapter (trained hybrid checkpoint pending).
+- Trained hybrid 3D-CNN + DeiT architecture, checkpoint and API adapter, validated with real Salinas pixels.
 
 ### Backend
 - FastAPI health and inference endpoints.
@@ -158,7 +158,6 @@ Invalid geographic metadata does not prevent otherwise valid raster inspection.
 
 ## 12. Pending Deliverables
 
-- Trained hybrid checkpoint delivery, preprocessing consistency and real Salinas validation.
 - Technical demonstration video.
 - Product demonstration video.
 - Final source control synchronization.
@@ -166,13 +165,13 @@ Invalid geographic metadata does not prevent otherwise valid raster inspection.
 
 ## 13. Conclusion
 
-The TerraSpectra integrated prototype combines RGB disease classification, standalone hyperspectral crop classification, raster metadata inspection, exploratory spectral analysis, GIS visualization and historical inspection tracking.
+The TerraSpectra integrated prototype combines RGB disease classification, standalone and trained hybrid hyperspectral crop classification, raster metadata inspection, exploratory spectral analysis, GIS visualization and historical inspection tracking.
 
 Local integration tests and backend unit tests passed without blocking errors.
 
 The frontend, GIS and current backend integration are ready for prototype demonstration.
 
-The hybrid 3D-CNN + DeiT model awaits trained weights and end-to-end validation. Full hyperspectral disease forecasting requires suitable disease-labelled spectral and temporal data.
+The hybrid 3D-CNN + DeiT model is operational and verified from checkpoint through API to dashboard. Full hyperspectral disease forecasting requires suitable disease-labelled spectral and temporal data.
 
 ## Hyperspectral Model Integration - December 18, 2026
 
@@ -197,24 +196,58 @@ The hybrid 3D-CNN + DeiT model awaits trained weights and end-to-end validation.
 - Model confidence: 97.26 percent on synthetic input.
 - Missing hybrid checkpoint correctly returns HTTP 503.
 
-### Remaining Limitations
-- Trained hybrid checkpoint is not yet available.
-- The pushed hybrid training script standardizes band values, while the hybrid adapter uses min-max normalization. Align the inference preprocessing with the delivered trained model.
-- The pushed training constructor arguments do not match the model signature; confirm the corrected training code at handoff.
-- Confirm the DeiT asset format and Transformers version compatibility (the current adapter uses `vit.layers`, whereas Transformers 4.51.3 exposes `vit.encoder.layer`).
-- Real Salinas dataset validation and held-out evaluation remain pending.
+### Handoff Status (superseded by the final hybrid validation below)
+The initial revision lacked the trained checkpoint and required preprocessing, constructor and Transformers compatibility corrections. These were addressed in the subsequent integration.
 - Fresh dependency installation has not been independently verified.
 - Standalone hyperspectral inference classifies crop and land-cover categories, not diseases.
 - Synthetic input confidence does not represent model accuracy.
 - Full hyperspectral disease forecasting remains unvalidated.
 
+## Final Hybrid Validation — December 19–20, 2026 (IST)
+
+The trained hybrid checkpoint and evaluation metrics were merged into `integration-midweek` (commit `2285921`). Commit `631548d` added strict checkpoint restoration compatibility across Transformers 4/5. The training and inference adapters both standardize each spectral band using matching mean and standard deviation calculations; the constructor arguments match the model signature. No weights were retrained or omitted by the compatibility fix.
+
+### Reported hybrid evaluation (Alphia)
+
+| Metric | Result |
+|---|---:|
+| Training pixels | 37,890 |
+| Validation pixels | 8,119 |
+| Test pixels | 8,120 |
+| Best validation accuracy | 99.21% |
+| Test accuracy | 99.03% |
+| Macro F1 | 0.99543 |
+| Weighted F1 | 0.99024 |
+
+Source: [`backend/hybrid_salinas_metrics.json`](../backend/hybrid_salinas_metrics.json). These are reported training/evaluation results, not a new independent replication. The same-scene random split can include overlapping patches, so the metrics cannot establish generalization to new fields or scenes.
+
+### Local integration verification (Anshika)
+
+Environment: Windows, Python 3.11, CPU PyTorch 2.16.0, Transformers 4.51.3, SciPy 1.15.3, NumPy 2.2.6, TensorFlow 2.21.0, Rasterio 1.4.4, Safetensors 0.5.3.
+
+Real Salinas cube shape: 512 × 217 × 204; ground-truth shape: 512 × 217. Three labelled interior/representative pixels were selected for a smoke test against `Salinas_gt.mat` (not a held-out sample evaluation).
+
+| Row | Column | Ground truth | Predicted | Confidence | Result |
+|---:|---:|---|---|---:|---|
+| 273 | 0 | Brocoli Green Weeds 1 | Brocoli Green Weeds 1 | 100% | Correct |
+| 155 | 71 | Grapes Untrained | Grapes Untrained | 99.99% | Correct |
+| 275 | 46 | Lettuce Romaine 4wk | Lettuce Romaine 4wk | 100% | Correct |
+
+- Strict hybrid model load: passed.
+- Hybrid REST API, row 155 and column 71: HTTP 200, class ID 8 and confidence 0.9999.
+- React hybrid classification: displayed matching class, confidence, 204 bands, shape and coordinates.
+- Regression: 19/19 backend unit tests, `pip check`, frontend ESLint and production build passed.
+- RGB labelled sample `leaf blight001.jpg`: Leaf blight, 49.91% confidence; scores match earlier reported inference. A visually healthy-looking external image was classified as Esca with 60.73% confidence; its ground truth was not confirmed, highlighting the need for out-of-distribution validation.
+- Synthetic GeoTIFF inspection: 64 × 64 × 204, EPSG:4326, spectral profile and zero mean-value outliers as observed.
+- Remaining manual checks (standalone real-data prediction, invalid input, GIS and timeline) were reported completed by the integrator; this report does not invent unrecorded class outputs or numeric results.
+
 ### Final Hybrid Acceptance Checklist
 
-- [ ] Receive the trained hybrid checkpoint, corrected source and evaluation metrics.
-- [ ] Verify the checkpoint loads strictly with compatible DeiT assets and dependencies.
-- [ ] Confirm training and inference preprocessing are identical.
-- [ ] Test labelled pixels from the real Salinas cube through both endpoints.
-- [ ] Verify successful hybrid API response and frontend results; rerun regression tests.
-- [ ] Update model status and evaluation evidence using observed results only.
+- [x] Receive the trained hybrid checkpoint, corrected source and evaluation metrics.
+- [x] Verify strict checkpoint loading in the tested local environment.
+- [x] Confirm matching training and hybrid inference normalization in source.
+- [x] Test labelled real Salinas pixels with the trained hybrid adapter.
+- [x] Verify successful hybrid API response and frontend results; rerun automated regression tests.
+- [x] Update model status and evaluation evidence using observed results only.
 
 Random pixel splits in the same scene can have spatial overlap and autocorrelation; they do not establish spatially independent generalization. A successful crop classification is not evidence of disease forecasting.

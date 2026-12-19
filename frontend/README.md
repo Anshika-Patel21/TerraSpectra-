@@ -62,7 +62,7 @@ Shared validation prevents unsupported CRS, missing georeferencing and invalid g
 - Display the predicted Salinas class, dataset class ID, confidence, input dimensions, selected coordinates and model name.
 - Show API errors for invalid inputs, unavailable backend and missing hybrid checkpoint. Disable controls while a request is in progress.
 
-This is a crop and land-cover classifier, independent of the GeoTIFF inspection workflow. Pixel indices are not geographic coordinates, and returned confidence is not model accuracy. The trained hybrid checkpoint is pending.
+This is a crop and land-cover classifier, independent of the GeoTIFF inspection workflow. Pixel indices are not geographic coordinates, and returned confidence is not model accuracy. The trained hybrid checkpoint is included and the interface has been verified against real labelled Salinas data.
 
 ## Historical Timeline
 
@@ -139,13 +139,14 @@ npm.cmd run build
 - Historical records retained after browser refresh.
 - Light and dark theme readability verified.
 - Hyperspectral classification interface smoke-tested with synthetic 32 × 32 × 204 cube.
-- Invalid coordinates and missing hybrid checkpoint display controlled errors.
+- Invalid coordinates and missing hybrid checkpoint displayed controlled errors in earlier smoke tests.
+- Trained hybrid frontend test: `Salinas_corrected.mat`, row 155, column 71, class ID 8 (`Grapes Untrained`), confidence 99.99%, shape 512 × 217 × 204; matching API response HTTP 200.
+- RGB labelled sample `leaf blight001.jpg` classified as Leaf blight at 49.91% confidence; model confidence is not correctness or accuracy.
 
 ## Current Limitations
 
 - Demonstration risk polygons and analytics are not live disease predictions.
-- Standalone hyperspectral crop classification is integrated; genuine hyperspectral disease classification and forecasting are not established.
-- The hybrid option is available in the interface, but successful inference awaits trained weights and validation.
+- Both standalone and trained hybrid hyperspectral crop classification are integrated; genuine hyperspectral disease classification and forecasting are not established.
 - Spectral outliers do not establish chemical stress or disease.
 - Geographic visualization currently requires valid EPSG:4326 bounds.
 - Acreage represents bounding-box coverage, not disease-affected land.
@@ -158,4 +159,4 @@ npm.cmd run build
 
 Frontend and GIS prototype implemented, integrated and locally tested.
 
-Hybrid checkpoint validation, real-data testing and production-scale validation remain pending.
+Hybrid checkpoint loading and real-data end-to-end smoke testing passed. Spatially independent model evaluation, fresh-environment installation and production-scale validation remain future work.

@@ -41,9 +41,9 @@ The active adapter is `app/services/hyperspectral_3dcnn_adapter.py`, which loads
 
 ### Hybrid 3D-CNN + DeiT
 
-`models/hyperspectral_hybrid.py` defines the CNN feature extractor, spatial-spectral tokenization, projection to the DeiT encoder dimension, transformer layers and 16-class output. The current hybrid adapter loads trained weights lazily and expects `models/terraspectra_hybrid_3dcnn_deit_best.pth` plus the CNN checkpoint and repository-root `models/terraspectra_deit_tiny_best/` assets. The trained hybrid checkpoint is not yet available in this integration revision.
+`models/hyperspectral_hybrid.py` defines the CNN feature extractor, spatial-spectral tokenization, projection to the DeiT encoder dimension, transformer layers and 16-class output. The current hybrid adapter loads trained weights lazily and expects `models/terraspectra_hybrid_3dcnn_deit_best.pth` plus the CNN checkpoint and repository-root `models/terraspectra_deit_tiny_best/` assets. The trained hybrid checkpoint is included in this revision. Inference constructs the DeiT encoder from its configuration and strictly restores all trained hybrid parameters; no random-weight inference fallback is used.
 
-The hybrid training script and inference normalization must be aligned, and the model constructor and Transformers compatibility confirmed against the delivered checkpoint. Real Salinas evaluation and successful hybrid end-to-end inference remain acceptance gates.
+Training and inference both apply whole-cube per-band standardization `(cube - mean) / max(std, 1e-6)`, followed by reflect padding and a 9 × 9 spatial patch. The loader supports the Transformers 4.x `encoder.layer` and 5.x `layers` structures and translates equivalent checkpoint parameter names before strict loading. The delivered checkpoint loaded successfully on Windows CPU with Transformers 4.51.3.
 
 Both hyperspectral models classify crop and land-cover categories, not disease. Model confidence is not evaluation accuracy. MATLAB pixel coordinates do not establish geographic coordinates.
 
@@ -57,7 +57,7 @@ python -m venv venv
 .\venv\Scripts\python.exe -m uvicorn app.main:app --port 8000
 ```
 
-The locally verified environment used Python 3.11, TensorFlow 2.21.0, PyTorch 2.16.0 CPU, SciPy 1.15.3, Transformers 4.51.3, NumPy 2.2.6 and Rasterio 1.4.4. A fresh installation and trained hybrid loading have not yet been independently verified.
+The locally verified environment used Python 3.11, TensorFlow 2.21.0, PyTorch 2.16.0 CPU, SciPy 1.15.3, Transformers 4.51.3, NumPy 2.2.6 and Rasterio 1.4.4. Safetensors 0.5.3 was installed. Strict trained hybrid loading, real Salinas prediction and `pip check` passed in this environment. A fresh installation has not yet been independently verified.
 
 Run the backend tests with:
 
@@ -73,7 +73,15 @@ Standalone hyperspectral smoke test using a compatible local MATLAB cube:
 curl.exe -X POST "http://127.0.0.1:8000/predict-hyperspectral?row=15&col=15" -F "file=@C:/path/to/cube.mat"
 ```
 
-Replace the example path with an existing cube and use valid coordinates. Test the hybrid endpoint after receiving the trained weights. Verify the expected class against labelled real data before reporting accuracy.
+Replace the example path with an existing cube and use valid coordinates. A verified real-data hybrid test is:
+
+```powershell
+curl.exe -X POST "http://127.0.0.1:8000/predict-hyperspectral-hybrid?row=155&col=71" -F "file=@$env:USERPROFILE/Downloads/Salinas_corrected.mat"
+```
+
+Expected result for the original Salinas cube: HTTP 200, class ID 8 (`Grapes Untrained`), confidence approximately 0.9999, dimensions 512 × 217 × 204. The ground-truth class was checked using `Salinas_gt.mat`. Three labelled pixels were correctly classified in a local smoke test; this is not independent accuracy evaluation.
+
+Dataset files: [Salinas_corrected.mat](https://zenodo.org/records/15771735/files/Salinas_corrected.mat?download=1) and [Salinas_gt.mat](https://zenodo.org/records/15771735/files/Salinas_gt.mat?download=1).
 
 ## Project Structure
 
@@ -92,6 +100,8 @@ backend/
     hyperspectral_hybrid.py
     terraspectra_rgb_3dcnn_best.keras
     terraspectra_3dcnn_best.pth
+    terraspectra_hybrid_3dcnn_deit_best.pth
+  hybrid_salinas_metrics.json
   tests/
   train_hybrid_salinas.py
   requirements.txt
@@ -99,4 +109,4 @@ backend/
     BACKEND_DOCUMENTATION.md
 ```
 
-For the full integration evidence and pending acceptance checks, see [Final integration report](../../docs/FINAL_INTEGRATION_REPORT.md).
+For the full integration evidence and remaining limitations, see [Final integration report](../../docs/FINAL_INTEGRATION_REPORT.md).
