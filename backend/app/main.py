@@ -6,7 +6,7 @@ import numpy as np  # type: ignore[import-not-found]
 from scipy.io import loadmat
 
 from app.services.hyperspectral_pca import HyperspectralPCA
-
+from app.services.raster_prediction_service import predict_raster
 from pathlib import Path
 
 from fastapi import FastAPI, UploadFile, File, HTTPException, Query

@@ -248,3 +248,81 @@ class HyperspectralHybridAdapter:
         result["model"] = "Hybrid 3D-CNN + DeiT"
 
         return result
+    def predict_pixels(self, cube, coordinates, batch_size=32):
+
+        self.load_model()
+
+        cube = np.asarray(cube, dtype=np.float32)
+
+        height, width, bands = cube.shape
+
+        if bands != self.spectral_bands:
+            raise ValueError(f"Expected 204 bands, received {bands}")
+
+        if not np.isfinite(cube).all():
+            raise ValueError("Cube contains invalid values.")
+
+        if batch_size <= 0:
+            raise ValueError("Batch size must be positive.")
+
+        coordinates = [(int(r), int(c)) for r, c in coordinates]
+
+        for row, col in coordinates:
+            if not (0 <= row < height and 0 <= col < width):
+                raise ValueError(f"Invalid coordinate: {(row, col)}")
+
+        # Normalize the cube only once
+        normalized = self.normalize_cube(cube)
+
+        cube_tensor = torch.from_numpy(
+            np.ascontiguousarray(normalized)
+        ).permute(2, 0, 1)
+
+        padding = self.patch_size // 2
+
+        padded = F.pad(
+            cube_tensor.unsqueeze(0),
+            (padding, padding, padding, padding),
+            mode="reflect"
+        ).squeeze(0)
+
+        results = []
+
+        # Process coordinates in batches
+        with torch.inference_mode():
+
+            for start in range(0, len(coordinates), batch_size):
+
+                batch_coords = coordinates[start:start + batch_size]
+
+                patches = torch.stack([
+                    padded[:, r:r + self.patch_size,
+                           c:c + self.patch_size]
+                    for r, c in batch_coords
+                ])
+
+                patches = patches.unsqueeze(1).to(self.device)
+
+                outputs = self.model(patches)
+
+                probabilities = torch.softmax(outputs, dim=1)
+
+                confidences, predictions = probabilities.max(dim=1)
+
+                for i, (row, col) in enumerate(batch_coords):
+
+                    class_index = int(predictions[i].item())
+                    class_id = class_index + 1
+
+                    results.append({
+                        "row": row,
+                        "column": col,
+                        "predicted_class_index": class_index,
+                        "dataset_class_id": class_id,
+                        "predicted_class_name": self.class_names[class_id],
+                        "confidence": round(
+                            float(confidences[i].item()), 4
+                        )
+                    })
+
+        return results
