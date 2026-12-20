@@ -1,0 +1,21 @@
+.spectral-analysis .analysis-filename { overflow-wrap: anywhere; }
+.analysis-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 18px 0; }
+.analysis-metrics > div { padding: 12px; border: 1px solid #475569; border-radius: 9px; min-width: 0; }
+.analysis-metrics dt { font-size: 13px; color: inherit; opacity: .85; }
+.analysis-metrics dd { margin: 8px 0 0; font-size: 17px; font-weight: 650; overflow-wrap: anywhere; }
+.analysis-chart-legend { display: flex; flex-wrap: wrap; gap: 10px 18px; font-size: 13px; margin: 14px 0 6px; }
+.analysis-chart-legend span { display: flex; align-items: center; gap: 7px; overflow-wrap: anywhere; }
+.analysis-chart-legend i { height: 10px; width: 14px; border-radius: 2px; flex-shrink: 0; }
+.analysis-key-blue { background: #3b82f6; }
+.analysis-key-green { background: #22c55e; }
+.analysis-details { margin: 16px 0; }
+.analysis-details summary { cursor: pointer; font-weight: 600; }
+.analysis-table-wrap { max-height: 300px; overflow: auto; margin-top: 12px; }
+.analysis-table-wrap table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.analysis-table-wrap th, .analysis-table-wrap td { padding: 8px; border-bottom: 1px solid #64748b55; text-align: left; }
+.analysis-comparison-select { display: block; margin: 12px 0; max-width: 100%; }
+.analysis-comparison-select select { display: block; width: 100%; margin-top: 8px; padding: 10px; border: 1px solid #64748b; border-radius: 7px; background: #172338; color: #e2e8f0; }
+.dashboard.light .analysis-metrics > div { border-color: #cbd5e1; }
+.dashboard.light .analysis-comparison-select select { color: #1e293b; background: #f8fafc; }
+.analysis-loading { padding: 24px; border: 1px solid #64748b55; border-radius: 12px; }
+@media (max-width: 480px) { .analysis-metrics { grid-template-columns: 1fr; } }

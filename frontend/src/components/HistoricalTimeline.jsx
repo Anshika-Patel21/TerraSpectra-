@@ -1,6 +1,7 @@
 import { canViewRaster, getRasterMapError } from '../utils/rasterValidation'
 import { useState } from 'react'
 import SpectralProfile from './SpectralProfile'
+import SpectralComparison from './SpectralComparison'
 
 function HistoricalTimeline({ records, onViewMap }) {
   const [position, setPosition] = useState(null)
@@ -96,6 +97,7 @@ function HistoricalTimeline({ records, onViewMap }) {
         profile={record.spectral_profile}
         sampling={record.spectral_sampling}
       />
+      <SpectralComparison key={index} records={records} currentIndex={index} />
     </section>
   )
 }

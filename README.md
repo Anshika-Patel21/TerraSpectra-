@@ -27,12 +27,13 @@ The current integrated prototype combines RGB grapevine disease classification, 
 - GeoTIFF metadata extraction using Rasterio.
 - Raster dimensions, spectral bands, CRS, resolution and geographic bounds.
 - Sampled spectral band statistics.
+- PCA dimensionality reduction with explained-variance summaries for MATLAB cubes.
 - Raster tiling and stitching functionality.
 
 ### Frontend and GIS
 - Interactive React dashboard with six navigation sections.
 - Street and satellite basemap switching.
-- Deck.gl geospatial polygon overlays.
+- Deck.gl polygon overlays, 2D/tilted camera presets and optional MapLibre 3D terrain with draped boundaries.
 - Demonstration crop risk heatmap and zone-level filtering.
 - Raster tile boundary validation.
 - Hyperspectral GeoTIFF upload and metadata inspection.
@@ -40,7 +41,9 @@ The current integrated prototype combines RGB grapevine disease classification, 
 - Dynamic uploaded raster boundary visualization.
 - Estimated geographic coverage in acres.
 - Spectral profile visualization and exploratory outlier detection.
-- Historical raster inspection timeline with local browser persistence.
+- Historical raster inspection timeline with local browser persistence and paired spectral-profile comparison.
+- PCA analysis panel with variance-retention statistics and component chart.
+- Lazy-loaded GIS and analysis sections.
 - Shared geographic coordinate validation.
 - Light and dark themes.
 - Live backend health indicator.
@@ -155,8 +158,9 @@ The backend also supports the local frontend development origin on port 5174.
 | POST | /tile-raster | Raster tile extraction (ZIP) |
 | POST | /predict-hyperspectral?row=15&col=15 | Standalone Salinas pixel classification |
 | POST | /predict-hyperspectral-hybrid?row=15&col=15 | Hybrid pixel classification; checkpoint required |
+| POST | /reduce-hyperspectral-pca?n_components=30 | PCA reduction and explained-variance summaries for a MATLAB cube |
 
-All prediction and raster upload routes use multipart form field `file`. The hyperspectral routes accept 204-band MATLAB cubes, with zero-based row and column indices. These are pixel coordinates, not GPS coordinates. GeoTIFF inspection is a separate workflow.
+All prediction and raster upload routes use multipart form field `file`. The hyperspectral routes accept 204-band MATLAB cubes, with zero-based row and column indices. These are pixel coordinates, not GPS coordinates. GeoTIFF inspection is a separate workflow. PCA provides exploratory summaries rather than a classification or downloadable reduced cube. It does not replace the trained models’ required full-band inputs.
 
 ## Validation Results
 
@@ -169,6 +173,10 @@ All prediction and raster upload routes use multipart form field `file`. The hyp
 | Dynamic GIS label tests | 6/6 passed |
 | Frontend ESLint | Passed |
 | Frontend production build | Passed |
+| Additional frontend feature unit tests | 13/13 passed |
+| PCA service unit tests | 4/4 passed (isolated service) |
+| PCA frontend-to-API smoke test | Passed on generated 16 × 16 × 204 cube |
+| Terrain and history browser smoke tests | Passed using deterministic test fixtures |
 | Python dependency consistency | Passed |
 | RGB API integration dataset | 40/40 requests processed |
 | RGB API classification accuracy on test subset | 82.5% (33/40) |
@@ -205,10 +213,10 @@ The RGB API test subset is not an independent external validation dataset. The s
 - GIS visualization currently supports valid EPSG:4326 raster bounds.
 - Acreage represents estimated bounding-box coverage, not disease-affected area.
 - Historical records represent inspection dates rather than satellite acquisition dates.
-- Historical records are stored locally in the browser.
+- Historical records are stored locally in the browser; comparison of band indices is exploratory and requires compatible calibration and wavelengths.
 - Raster uploads currently have a 50 MiB frontend limit.
 - Multi-GB raster processing and GPU inference performance require further validation.
-- Satellite imagery availability depends on external services; production licensing requires verification.
+- Satellite imagery and terrain availability depend on external services; production licensing and live geographic coverage require verification.
 - Fresh-environment dependency installation requires independent verification.
 
 ## Documentation

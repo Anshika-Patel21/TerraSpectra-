@@ -251,3 +251,27 @@ Real Salinas cube shape: 512 × 217 × 204; ground-truth shape: 512 × 217. Thre
 - [x] Update model status and evaluation evidence using observed results only.
 
 Random pixel splits in the same scene can have spatial overlap and autocorrelation; they do not establish spatially independent generalization. A successful crop classification is not evidence of disease forecasting.
+
+## Frontend and GIS Refinement — December 21, 2026 (IST)
+
+Anshika’s personal-branch improvements extend the integrated prototype with:
+
+- PCA dimensionality reduction UI connected to the PCA API contributed by Alphia. Results show original and reduced dimensions, per-component and cumulative explained variance, and the percentage reduction in bands. Added the missing scikit-learn dependency to backend requirements, consistent with the repository ML lock.
+- 2D and tilted camera presets and an independent 3D terrain toggle using a Mapzen Terrarium elevation source; native MapLibre polygon layers preserve geographic geometry and picking over the elevation mesh. Flat mode continues to use Deck.gl. Elevation-source failures restore the flat map.
+- Historical spectral profile comparison on a common scale, matching finite band indices and reporting exploratory differences; incompatible band counts or unavailable profiles are handled and spatial grid differences are flagged.
+- Lazy-loaded GIS and analysis panels. The production entry JavaScript chunk decreased from approximately 2,023.54 kB to 242.62 kB before gzip. Map-dependent chunks remain large; total application download size was not reduced by this percentage.
+
+### Additional verification
+
+| Check | Result |
+|---|---|
+| Frontend automated unit tests | 13/13 passed |
+| PCA service unit tests | 4/4 passed in the isolated service environment |
+| Frontend lint and production build | Passed |
+| Production browser smoke test | Passed with controlled street/satellite/DEM tiles and inspection fixtures |
+| Camera preset toggling, terrain overlay/tooltip, basemap and raster switches | Passed in browser fixture test |
+| DEM HTTP error fallback | Passed in browser fixture test |
+| Actual PCA API route and frontend result | Passed in isolated FastAPI server, generated 16 × 16 × 204 cube reduced to 16 × 16 × 30 |
+| Invalid PCA file and paired historical profiles | Passed in browser fixture test |
+
+The PCA test used the actual route and service without loading unrelated model adapters. The isolated environment used its installed scientific packages, not a fresh installation of the complete pinned backend environment. No real Salinas PCA run, live DEM provider coverage test or new prediction-accuracy evaluation was performed. The historical comparison is not evidence of dated disease progression. See the [frontend live acceptance checklist](../frontend/README.md#live-acceptance-checklist).
