@@ -1,3 +1,4 @@
+import numpy as np
 import rasterio
 from pathlib import Path
 from rasterio.errors import RasterioIOError
@@ -37,6 +38,43 @@ def inspect_raster(file_path: str):
 
                 "data_types": list(src.dtypes),
                 "no_data_value": src.nodata
+            }
+
+            # Bounded-resolution spectral sampling
+            sample_height = min(src.height, 128)
+            sample_width = min(src.width, 128)
+            spectral_profile = []
+
+            for band in range(1, src.count + 1):
+                samples = src.read(
+                    band,
+                    out_shape=(sample_height, sample_width),
+                    masked=True
+                )
+
+                values = samples.compressed()
+                values = values[np.isfinite(values)]
+
+                if values.size == 0:
+                    spectral_profile.append({
+                        "band": band,
+                        "mean": None,
+                        "std": None
+                    })
+                    continue
+
+                spectral_profile.append({
+                    "band": band,
+                    "mean": float(np.mean(values, dtype=np.float64)),
+                    "std": float(np.std(values, dtype=np.float64))
+                })
+
+            metadata["spectral_profile"] = spectral_profile
+
+            metadata["spectral_sampling"] = {
+                "width": sample_width,
+                "height": sample_height,
+                "method": "sampled band statistics"
             }
 
             return metadata

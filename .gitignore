@@ -237,6 +237,8 @@ venv/
 sample_leaf.jpeg
 backend/app/main_backup.py
 
+# Frontend build output
+frontend/dist/
 
 # TerraSpectra - dataset files
 data/raw/
@@ -255,3 +257,4 @@ reports/standalone_test_predictions.csv
 # Python cache
 __pycache__/
 *.py[cod]
+
