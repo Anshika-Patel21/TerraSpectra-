@@ -2,6 +2,10 @@ import os
 import tempfile
 import shutil
 import zipfile
+import numpy as np  # type: ignore[import-not-found]
+from scipy.io import loadmat
+
+from app.services.hyperspectral_pca import HyperspectralPCA
 
 from pathlib import Path
 
@@ -365,6 +369,93 @@ async def predict_hyperspectral_hybrid(
         )
 
     except ValueError as e:
+        raise HTTPException(
+            status_code=400,
+            detail=str(e)
+        )
+
+    finally:
+        if temp_path and os.path.exists(temp_path):
+            os.remove(temp_path)
+
+# ==========================================================
+# HYPERSPECTRAL PCA DIMENSIONALITY REDUCTION
+# ==========================================================
+
+@app.post("/reduce-hyperspectral-pca")
+async def reduce_hyperspectral_pca(
+    file: UploadFile = File(...),
+    n_components: int = Query(30, ge=1, le=204)
+):
+
+    if not file.filename or Path(file.filename).suffix.lower() != ".mat":
+        raise HTTPException(
+            status_code=400,
+            detail="Please upload a MATLAB .mat hyperspectral file"
+        )
+
+    contents = await file.read()
+
+    if not contents:
+        raise HTTPException(
+            status_code=400,
+            detail="Empty file uploaded"
+        )
+
+    temp_path = None
+
+    try:
+        with tempfile.NamedTemporaryFile(
+            delete=False,
+            suffix=".mat"
+        ) as temp:
+            temp.write(contents)
+            temp_path = temp.name
+
+        data = loadmat(temp_path)
+
+        if "salinas_corrected" in data:
+            cube = data["salinas_corrected"]
+        else:
+            candidates = [
+                value for key, value in data.items()
+                if not key.startswith("__")
+                and isinstance(value, np.ndarray)
+                and value.ndim == 3
+            ]
+
+            if len(candidates) != 1:
+                raise ValueError(
+                    "Could not identify a unique 3D hyperspectral cube."
+                )
+
+            cube = candidates[0]
+
+        cube = np.asarray(cube, dtype=np.float32)
+
+        if not np.isfinite(cube).all():
+            raise ValueError("Cube contains NaN or infinite values.")
+
+        if n_components > cube.shape[2]:
+            raise ValueError(
+                "Number of components cannot exceed spectral bands."
+            )
+
+        pca = HyperspectralPCA(n_components=n_components)
+
+        reduced_cube = pca.fit_transform(cube)
+
+        return {
+            "message": "PCA dimensionality reduction successful",
+            "filename": file.filename,
+            "original_shape": list(cube.shape),
+            "reduced_shape": list(reduced_cube.shape),
+            "original_bands": int(cube.shape[2]),
+            "reduced_components": n_components,
+            "explained_variance": pca.explained_variance()
+        }
+
+    except (ValueError, OSError) as e:
         raise HTTPException(
             status_code=400,
             detail=str(e)
