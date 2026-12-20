@@ -26,8 +26,8 @@ Anshika Patel - Frontend Development, GIS Visualization and System Integration.
 | Overview | Demonstration farm metrics and geospatial overview |
 | GIS Map | Interactive risk zones, raster boundaries and basemap switching |
 | Analytics | Demonstration risk distribution and chemical anomaly indicators |
-| AI Disease Detection | RGB disease classification, hyperspectral crop classification, raster inspection and spectral profiles |
-| Historical Data | Persistent raster inspection history and timeline |
+| AI Disease Detection | RGB disease classification, hyperspectral crop classification, PCA analysis, raster inspection and spectral profiles |
+| Historical Data | Persistent raster inspection timeline and paired spectral-profile comparison |
 | Settings | Dashboard configuration and theme controls |
 
 ## GIS Implementation
@@ -39,6 +39,11 @@ The dashboard supports three visualization modes:
 3. Uploaded Raster: Dynamic geographic boundaries derived from uploaded raster metadata.
 
 Street and satellite basemaps preserve interactive polygon overlays.
+
+- **2D View / 3D Perspective**: overhead and 55-degree tilted camera presets.
+- **Enable 3D Terrain**: loads an actual elevation mesh (Terrarium DEM), with MapLibre-native polygon layers draped over terrain. Flat views continue to use Deck.gl overlays. The elevation toggle is independent of disease and raster analysis.
+- DEM source: [Mapzen / Tilezen global elevation tiles on AWS](https://registry.opendata.aws/terrain-tiles/). [Provider attribution and licence details](https://github.com/tilezen/joerd/blob/master/docs/attribution.md). Internet access and WebGL are required; if the elevation source fails, the flat map remains available. For a compatible mirror of the same Mapzen Terrarium tiles, configure `VITE_TERRAIN_TILE_URL` in `.env`.
+- Terrain resolution is limited by the DEM, not the uploaded raster. It does not establish survey-grade farm topography or model predictions.
 
 Uploaded raster coverage is estimated in acres using geographic bounding-box coordinates and a spherical Earth area calculation.
 
@@ -64,13 +69,23 @@ Shared validation prevents unsupported CRS, missing georeferencing and invalid g
 
 This is a crop and land-cover classifier, independent of the GeoTIFF inspection workflow. Pixel indices are not geographic coordinates, and returned confidence is not model accuracy. The trained hybrid checkpoint is included and the interface has been verified against real labelled Salinas data.
 
+## Hyperspectral PCA Analysis
+
+- Open AI Disease Detection and select a non-empty MATLAB cube (up to 150 MiB).
+- Choose 1–204 principal components (default 30) and run PCA using `POST /reduce-hyperspectral-pca`.
+- The frontend validates the returned original/reduced shapes, explained-variance ratios, and cumulative variance. The results include reduction percentage, retained variance, a chart and per-component table.
+- Run the latest integrated backend with scikit-learn installed (`scikit-learn==1.7.2` in the backend requirements). An older backend will return a controlled unavailable-endpoint message.
+- PCA is a separate analytical workflow. The endpoint returns summaries, not a downloadable reduced cube; do not substitute PCA components for the trained 204-band model inputs.
+
 ## Historical Timeline
 
 The historical timeline stores up to 20 raster inspection records using browser localStorage.
 
 Users can revisit metadata, spectral profiles and geographic boundaries through an interactive timeline slider.
 
-Records represent inspection timestamps, not satellite acquisition dates.
+Select a reference inspection to compare matching finite band means on a common graph, with mean and maximum absolute differences and an optional per-band table. Mismatched band counts or missing profiles are handled; a differing spatial grid is flagged.
+
+Records represent inspection timestamps, not satellite acquisition dates. Matching band indices do not establish matching wavelengths or calibrated values; this is exploratory comparison, not validated disease or crop health progression.
 
 ## API Integration
 
@@ -81,6 +96,7 @@ Records represent inspection timestamps, not satellite acquisition dates.
 | POST /inspect-raster | Raster metadata and spectral analysis |
 | POST /predict-hyperspectral | Standalone 204-band pixel classification |
 | POST /predict-hyperspectral-hybrid | Hybrid classification; trained checkpoint required |
+| POST /reduce-hyperspectral-pca | PCA shape and explained-variance statistics |
 
 The API base URL can be configured using VITE_API_BASE_URL.
 
@@ -106,6 +122,7 @@ npm.cmd run dev -- --port 5174 --strictPort
 ## Validation Commands
 
 ```powershell
+npm.cmd test
 npm.cmd run lint
 npm.cmd run build
 ```
@@ -116,13 +133,19 @@ npm.cmd run build
 |---|---|
 | App.jsx | Navigation and shared application state |
 | Header.jsx | Backend health monitoring |
-| HeatmapMap.jsx | GIS overlays and basemap controls |
+| HeatmapMap.jsx | Deck.gl flat overlays, MapLibre terrain overlays and camera/basemap controls |
+| utils/mapTerrain.js | Terrarium DEM and draped polygon layer management |
+| utils/mapPerspective.js | Camera preset logic |
 | ImagePrediction.jsx | RGB classification interface |
 | HyperspectralPrediction.jsx | MATLAB cube upload, model selection and hyperspectral classification |
 | HyperspectralPrediction.css | Hyperspectral classification panel styling |
 | RasterUpload.jsx | GeoTIFF upload and metadata display |
 | SpectralProfile.jsx | Spectral visualization and outlier detection |
 | HistoricalTimeline.jsx | Historical inspection navigation |
+| SpectralComparison.jsx | Paired band-mean visualization |
+| PcaAnalysis.jsx | PCA upload, API integration and variance visualization |
+| utils/pcaAnalysis.js | PCA input and response validation |
+| utils/spectralComparison.js | Matching bands and exploratory difference statistics |
 | utils/rasterValidation.js | Shared geographic validation |
 
 ## Verified Results
@@ -143,6 +166,21 @@ npm.cmd run build
 - Trained hybrid frontend test: `Salinas_corrected.mat`, row 155, column 71, class ID 8 (`Grapes Untrained`), confidence 99.99%, shape 512 × 217 × 204; matching API response HTTP 200.
 - RGB labelled sample `leaf blight001.jpg` classified as Leaf blight at 49.91% confidence; model confidence is not correctness or accuracy.
 
+### Additional frontend verification
+
+- 13 automated tests cover camera presets, terrain source and overlay lifecycle, PCA input/response validation and historical profile comparison.
+- Fresh frontend dependency installation (`npm ci --ignore-scripts`), ESLint and production build passed.
+- Browser smoke checks use deterministic street/satellite/DEM tile fixtures and two mocked inspection responses. PCA uses the actual integrated route and PCA service with a generated 16 × 16 × 204 cube in an isolated FastAPI test server (no model adapters loaded). This is not a real Salinas accuracy or live imagery coverage test.
+- Run a deployment-specific check using live imagery/DEM tiles and your real dataset. See the checklist below.
+
+### Live acceptance checklist
+
+1. Switch 2D and 3D camera views; enable terrain in GIS Map. Confirm DEM attribution, geographic overlays, selection and tooltips.
+2. Switch street/satellite and Risk Heatmap/Raster Validation/Uploaded Raster with terrain enabled. Disable terrain to restore Deck.gl view.
+3. Run PCA with `Salinas_corrected.mat` and 30 components against the latest integrated backend; verify 512 × 217 × 204 to 512 × 217 × 30, actual explained variance and invalid input handling.
+4. Inspect two compatible GeoTIFFs and compare their profiles in Historical Data; confirm correct legends and differences. Reload to check history persists.
+5. Check both themes, smaller viewport sizes, and failure handling for unavailable backend/DEM.
+
 ## Current Limitations
 
 - Demonstration risk polygons and analytics are not live disease predictions.
@@ -153,7 +191,8 @@ npm.cmd run build
 - Historical storage is browser-local.
 - Satellite imagery depends on external service availability.
 - Production imagery licensing requires verification.
-- The production build reports a non-blocking bundle-size warning.
+- The production build uses lazy-loaded GIS and analysis sections so the application shell is smaller. MapLibre/Deck.gl and the map worker remain large and can still generate non-blocking bundle-size warnings.
+- Terrain availability and production usage terms depend on the external elevation and basemap providers.
 
 ## Status
 

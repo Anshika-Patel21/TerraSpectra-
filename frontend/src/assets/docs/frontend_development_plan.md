@@ -1,31 +1,19 @@
+# Frontend Architecture and Implementation
 
-## Frontend Architecture and Implementation Details
+## Dashboard
 
-### Dashboard Components
-The frontend follows a reusable component-based architecture.
+React and Vite provide reusable navigation, metrics, risk charts, analytics, model classification, raster inspection, historical comparison and theme controls. GIS and analysis panels are loaded on demand.
 
-- Header: Dashboard title and system status
-- Sidebar: Navigation between dashboard sections
-- MetricCard: Displays important farm monitoring metrics
-- RiskLegend: Explains disease risk classifications
-- RiskAnalytics: Presents analytical summaries
-- RiskChart: Visualizes risk distribution
+## Data and GIS
 
-### Data Visualization
-- Centralized risk data management
-- Low, Medium, and High risk classification
-- Dynamic analytics presentation
-- Reusable visualization components
+MapLibre GL provides street/satellite basemaps, overhead/tilted cameras and optional Terrarium-based elevation. Deck.gl displays risk and raster polygons on the flat map; native MapLibre layers drape the same boundaries on the terrain mesh. Upload and history views use validated EPSG:4326 metadata and estimated bounding-box coverage.
 
-### GIS Integration Roadmap
-- Integrate Mapbox for interactive mapping
-- Explore Deck.gl for geospatial visualization
-- Prepare GeoJSON farm boundary data
-- Display spatial crop disease predictions
+## API and scientific scope
 
-### Development Priorities
-1. Complete reusable dashboard components
-2. Improve dashboard responsiveness
-3. Integrate interactive GIS visualization
-4. Connect machine learning prediction outputs
-5. Develop spatial risk visualization
+RGB disease classification and Salinas crop/land-cover classification use separate FastAPI inference endpoints. GeoTIFF inspection provides sampled statistics; PCA of MATLAB cubes provides explained variance and reduction summaries. Historical comparisons use stored inspection profiles and dates.
+
+Risk and chemical-stress summaries are explicitly illustrative. Validated hyperspectral disease labels, georeferenced disease inference and dated acquisitions are required for live disease-risk maps and forecasting.
+
+## Verification
+
+Run `npm test`, `npm run lint`, and `npm run build`. See [the frontend README](../../../README.md) for browser and live-data checks.

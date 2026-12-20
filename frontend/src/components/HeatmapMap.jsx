@@ -1,4 +1,6 @@
 import { canViewRaster } from '../utils/rasterValidation'
+import { getMapPerspective, getPerspectiveCameraOptions } from '../utils/mapPerspective'
+import { applyTerrain, removeTerrain, terrainFeatures, TERRAIN_FILL, TERRAIN_SOURCE } from '../utils/mapTerrain'
 
 import './HeatmapMap.css'
 
@@ -64,7 +66,11 @@ function HeatmapMap({
   const overlayRef = useRef(null)
 
   const [mapReady, setMapReady] = useState(false)
+  const [styleReady, setStyleReady] = useState(false)
+  const [terrainEnabled, setTerrainEnabled] = useState(false)
+  const [terrainError, setTerrainError] = useState('')
   const [basemap, setBasemap] = useState('street')
+  const [perspective, setPerspective] = useState('top-down')
   const [hoveredPixel, setHoveredPixel] = useState(null)
 
   useEffect(() => {
@@ -84,7 +90,21 @@ function HeatmapMap({
 
     map.addControl(new NavigationControl(), 'top-right')
 
+    // Keep the controls in sync when users tilt the map manually.
+    map.on('pitchend', () => {
+      setPerspective(getMapPerspective(map.getPitch()))
+    })
+
+    map.on('style.load', () => setStyleReady(true))
+    map.on('error', event => {
+      if (event.sourceId === TERRAIN_SOURCE || event.source?.id === TERRAIN_SOURCE) {
+        setTerrainError('Elevation tiles could not be loaded. Showing the flat map instead.')
+        setTerrainEnabled(false)
+      }
+    })
+
     map.on('load', () => {
+      setStyleReady(true)
       const overlay = new MapLibreOverlay({
         interleaved: false,
         layers: [],
@@ -103,7 +123,8 @@ function HeatmapMap({
   }, [])
 
   useEffect(() => {
-    if (!mapReady || !overlayRef.current) return
+    if (!mapReady || !styleReady || !overlayRef.current || !mapRef.current) return
+    const map = mapRef.current
 
     const visiblePixels = heatmapData.filter((pixel) => {
       return riskFilter === 'All' || pixel.risk === riskFilter
@@ -143,9 +164,7 @@ function HeatmapMap({
 
     const validBounds = canViewRaster(uploadedRaster)
 
-    const uploadedLayer = new PolygonLayer({
-      id: 'uploaded-raster-layer',
-      data: validBounds ? [{
+    const uploadedData = validBounds ? [{
         polygon: [
           [bounds.left, bounds.bottom],
           [bounds.right, bounds.bottom],
@@ -160,7 +179,11 @@ function HeatmapMap({
           crs: uploadedRaster.crs,
           bandCount: uploadedRaster.band_count,
         },
-      }] : [],
+      }] : []
+
+    const uploadedLayer = new PolygonLayer({
+      id: 'uploaded-raster-layer',
+      data: uploadedData,
       getPolygon: item => item.polygon,
       getFillColor: [14, 165, 233, 85],
       getLineColor: [14, 165, 233, 255],
@@ -172,6 +195,55 @@ function HeatmapMap({
       autoHighlight: true,
     })
 
+    const selectRiskZone = (zoneId) => {
+      if (mapMode !== 'risk') return
+      const selectedFeature = farmZones.features.find(
+        feature => feature.properties.id === zoneId
+      )
+      if (selectedFeature) onZoneSelect?.(selectedFeature.properties)
+    }
+
+    if (terrainEnabled) {
+      try {
+        applyTerrain(map, terrainFeatures(mapMode, visiblePixels, rasterTiles.features, uploadedData),
+          import.meta.env.VITE_TERRAIN_TILE_URL || undefined)
+        overlayRef.current.setProps({ layers: [], onHover: null, onClick: null })
+        const featureAt = event => map.getLayer(TERRAIN_FILL)
+          ? map.queryRenderedFeatures(event.point, { layers: [TERRAIN_FILL] })[0]
+          : null
+        const hover = event => {
+          const properties = featureAt(event)?.properties
+          setHoveredPixel(properties ? {
+            ...(mapMode === 'risk' ? properties : { properties }),
+            mode: mapMode, x: event.point.x, y: event.point.y,
+          } : null)
+        }
+        const click = event => {
+          const feature = featureAt(event)
+          if (feature) selectRiskZone(feature.properties.zoneId)
+        }
+        const leave = () => setHoveredPixel(null)
+        map.on('mousemove', hover)
+        map.on('click', click)
+        map.on('mouseout', leave)
+        return () => {
+          map.off('mousemove', hover)
+          map.off('click', click)
+          map.off('mouseout', leave)
+        }
+      } catch (error) {
+        console.warn('Terrain initialization failed:', error)
+        // Restore flat rendering on the next React update; do not hide the map.
+        queueMicrotask(() => {
+          if (mapRef.current === map) {
+            setTerrainError('Terrain could not be initialized. Showing the flat map instead.')
+            setTerrainEnabled(false)
+          }
+        })
+      }
+    }
+
+    removeTerrain(map)
     overlayRef.current.setProps({
       layers: [
         mapMode === 'uploaded' ? uploadedLayer : mapMode === 'raster' ? rasterLayer : heatmapLayer,
@@ -193,17 +265,10 @@ function HeatmapMap({
       onClick: (info) => {
         if (!info.object || mapMode !== 'risk') return
 
-        const selectedFeature = farmZones.features.find(
-          (feature) =>
-            feature.properties.id === info.object.zoneId
-        )
-
-        if (selectedFeature) {
-          onZoneSelect?.(selectedFeature.properties)
-        }
+        selectRiskZone(info.object.zoneId)
       },
     })
-  }, [mapReady, riskFilter, onZoneSelect, mapMode, uploadedRaster])
+  }, [mapReady, styleReady, terrainEnabled, riskFilter, onZoneSelect, mapMode, uploadedRaster])
 
   useEffect(() => {
     if (!mapReady || !mapRef.current) return
@@ -213,13 +278,13 @@ function HeatmapMap({
       if (canViewRaster(uploadedRaster)) {
         mapRef.current.fitBounds(
           [[b.left, b.bottom], [b.right, b.top]],
-          { padding: 50, duration: 800, maxZoom: 18 }
+          { padding: 50, duration: 800, maxZoom: 18, pitch: mapRef.current.getPitch(), bearing: mapRef.current.getBearing() }
         )
       }
     } else if (mapMode === 'raster') {
       mapRef.current.fitBounds(
         [[79.95, 23.18], [79.96, 23.19]],
-        { padding: 50, duration: 800 }
+        { padding: 50, duration: 800, pitch: mapRef.current.getPitch(), bearing: mapRef.current.getBearing() }
       )
     } else {
       mapRef.current.flyTo({
@@ -243,13 +308,32 @@ function HeatmapMap({
       : null
 
   const handleBasemapChange = (nextBasemap) => {
-    if (!mapReady || !mapRef.current || nextBasemap === basemap) return
+    if (!mapReady || !styleReady || !mapRef.current || nextBasemap === basemap) return
 
     setHoveredPixel(null)
+    setStyleReady(false)
+    // A full style reload is needed to re-add the DEM and draped layers.
     mapRef.current.setStyle(
-      nextBasemap === 'satellite' ? satelliteStyle : streetStyle
+      nextBasemap === 'satellite' ? satelliteStyle : streetStyle,
+      { diff: false }
     )
     setBasemap(nextBasemap)
+  }
+
+  const handlePerspectiveChange = (nextPerspective) => {
+    if (!mapReady || !mapRef.current) return
+
+    // Tilt only the camera; retain the current center, zoom and overlays.
+    setHoveredPixel(null)
+    mapRef.current.easeTo(getPerspectiveCameraOptions(nextPerspective))
+  }
+
+  const handleTerrainChange = () => {
+    if (!mapReady || !styleReady || !mapRef.current) return
+    setHoveredPixel(null)
+    setTerrainError('')
+    if (!terrainEnabled) mapRef.current.easeTo(getPerspectiveCameraOptions('tilted'))
+    setTerrainEnabled(value => !value)
   }
 
   const handleModeChange = (mode) => {
@@ -317,7 +401,7 @@ function HeatmapMap({
           type="button"
           className="heatmap-mode-button"
           aria-pressed={basemap === 'street'}
-          disabled={!mapReady}
+          disabled={!mapReady || !styleReady}
           onClick={() => handleBasemapChange('street')}
         >
           Street Map
@@ -327,12 +411,50 @@ function HeatmapMap({
           type="button"
           className="heatmap-mode-button"
           aria-pressed={basemap === 'satellite'}
-          disabled={!mapReady}
+          disabled={!mapReady || !styleReady}
           onClick={() => handleBasemapChange('satellite')}
         >
           Satellite Map
         </button>
       </div>
+
+      <div className="heatmap-mode-controls"
+        role="group"
+        aria-label="Map perspective"
+        style={{ marginBottom: '12px', alignItems: 'center' }}>
+        <span>Perspective:</span>
+        <button
+          type="button"
+          className="heatmap-mode-button"
+          aria-pressed={perspective === 'top-down'}
+          disabled={!mapReady || !styleReady}
+          onClick={() => handlePerspectiveChange('top-down')}
+        >
+          2D View
+        </button>
+        <button
+          type="button"
+          className="heatmap-mode-button"
+          aria-pressed={perspective === 'tilted'}
+          disabled={!mapReady || !styleReady}
+          onClick={() => handlePerspectiveChange('tilted')}
+          title="Tilt the map camera to 55 degrees; use the terrain control to enable elevation"
+        >
+          3D Perspective
+        </button>
+      </div>
+
+      <div className="heatmap-mode-controls" role="group" aria-label="Terrain elevation"
+        style={{ marginBottom: '12px', alignItems: 'center' }}>
+        <button type="button" className="heatmap-mode-button" aria-pressed={terrainEnabled}
+          disabled={!mapReady || !styleReady} onClick={handleTerrainChange}>
+          {terrainEnabled ? 'Disable 3D Terrain' : 'Enable 3D Terrain'}
+        </button>
+        <span className="terrain-note">{terrainEnabled
+          ? 'Elevation enabled · external DEM tiles required'
+          : 'Optional real elevation mesh (not crop risk)'}</span>
+      </div>
+      {terrainError && <p className="terrain-note" role="status">{terrainError}</p>}
 
       <div className="heatmap-map-container">
         <div ref={mapContainer} className="heatmap-map" />
@@ -397,4 +519,3 @@ function HeatmapMap({
 }
 
 export default HeatmapMap
-

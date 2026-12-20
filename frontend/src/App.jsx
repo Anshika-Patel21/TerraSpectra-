@@ -1,13 +1,9 @@
-import HistoricalTimeline from './components/HistoricalTimeline'
-
 import './App.css'
-import { useEffect, useMemo, useState } from 'react'
+import './components/ImagePrediction.css'
+import './components/SpectralAnalysis.css'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import FarmSummary from './components/FarmSummary'
 import ChemicalAnomalies from './components/ChemicalAnomalies'
-import ImagePrediction from './components/ImagePrediction'
-import HyperspectralPrediction from './components/HyperspectralPrediction'
-import RasterUpload from './components/RasterUpload'
-import HeatmapMap from './components/HeatmapMap'
 import Sidebar from './components/Sidebar'
 import Header from './components/Header'
 import MetricCard from './components/MetricCard'
@@ -23,6 +19,13 @@ import {
 } from './data/riskData'
 
 import { farmZones } from './data/farmZones'
+
+const HeatmapMap = lazy(() => import('./components/HeatmapMap'))
+const ImagePrediction = lazy(() => import('./components/ImagePrediction'))
+const HyperspectralPrediction = lazy(() => import('./components/HyperspectralPrediction'))
+const RasterUpload = lazy(() => import('./components/RasterUpload'))
+const PcaAnalysis = lazy(() => import('./components/PcaAnalysis'))
+const HistoricalTimeline = lazy(() => import('./components/HistoricalTimeline'))
 
 function App() {
   const [riskFilter, setRiskFilter] = useState(() => {
@@ -101,6 +104,7 @@ useEffect(() => {
         <Header />
 
         <main className="content">
+        <Suspense fallback={<p className="analysis-loading" role="status">Loading dashboard section…</p>}>
           {activeTab === 'Overview' && (
   <>
           <div className="page-heading">
@@ -162,6 +166,7 @@ useEffect(() => {
             </div>
 )}
 
+            <Suspense fallback={<p className="analysis-loading" role="status">Loading GIS map…</p>}>
             <HeatmapMap
               riskFilter={riskFilter}
               onZoneSelect={setSelectedZone}
@@ -169,6 +174,7 @@ useEffect(() => {
               onMapModeChange={setMapMode}
               uploadedRaster={uploadedRaster}
             />
+            </Suspense>
           </section>
 
           <RiskAnalytics />
@@ -210,13 +216,15 @@ useEffect(() => {
     </div>
 )}
 
-    <HeatmapMap
+    <Suspense fallback={<p className="analysis-loading" role="status">Loading GIS map…</p>}>
+            <HeatmapMap
       riskFilter={riskFilter}
       onZoneSelect={setSelectedZone}
               mapMode={mapMode}
               onMapModeChange={setMapMode}
               uploadedRaster={uploadedRaster}
     />
+    </Suspense>
 
     {mapMode === 'risk' && (
 <ZonePrediction selectedZone={selectedZone} />
@@ -252,7 +260,8 @@ useEffect(() => {
     </div>
 
     <ImagePrediction />
-    <HyperspectralPrediction />
+<HyperspectralPrediction />
+    <PcaAnalysis />
     <RasterUpload
       onInspection={(record) => {
         setRasterHistory(previous => [...previous, record].slice(-20))
@@ -403,6 +412,7 @@ useEffect(() => {
   </>
 )}
 
+</Suspense>
 </main>
 </div>
 </div>
