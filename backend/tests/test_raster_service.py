@@ -94,6 +94,6 @@ class TestRasterService(unittest.TestCase):
          dst.write(np.ones((5, 10), dtype="uint8"), 1)
          metadata = inspect_raster(str(raster_path))
          self.assertIsNone(metadata["crs"])
-         self.assertFalse(metadata["has_georeferencing"])        
+         self.assertFalse(metadata["has_georeferencing"])
 if __name__ == "__main__":
     unittest.main()

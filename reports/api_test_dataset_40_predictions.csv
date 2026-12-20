@@ -1,0 +1,41 @@
+sample_id,filename,actual_class,predicted_class,confidence,correct
+TS_001,black rot013.jpg,Black rot,Black rot,0.950246,True
+TS_002,black rot049.jpg,Black rot,Black rot,0.917306,True
+TS_003,black rot113.jpg,Black rot,Black rot,0.722976,True
+TS_004,black rot121.jpg,Black rot,Black rot,0.9744,True
+TS_005,black rot201.jpg,Black rot,Black rot,0.709651,True
+TS_006,black rot433.jpg,Black rot,Black rot,0.825765,True
+TS_007,black rot579.jpg,Black rot,Black rot,0.689407,True
+TS_008,black rot651.jpg,Black rot,Black rot,0.666861,True
+TS_009,black rot705.jpg,Black rot,Esca,0.584449,False
+TS_010,black rot723.jpg,Black rot,Black rot,0.781882,True
+TS_011,esca010.jpg,esca,Esca,0.98463,True
+TS_012,esca014.jpg,esca,Esca,0.878003,True
+TS_013,esca017.jpg,esca,Esca,0.964724,True
+TS_014,esca031.jpg,esca,Esca,0.817998,True
+TS_015,esca039.jpg,esca,Esca,0.931626,True
+TS_016,esca041.jpg,esca,Esca,0.901183,True
+TS_017,esca042.jpg,esca,Esca,0.942204,True
+TS_018,esca047.jpg,esca,Leaf blight,0.558859,False
+TS_019,esca053.jpg,esca,Esca,0.933088,True
+TS_020,esca060.jpg,esca,Leaf blight,0.581751,False
+TS_021,healthy012.jpg,healthy,Healthy,0.998463,True
+TS_022,healthy024.jpg,healthy,Healthy,0.999834,True
+TS_023,healthy025.jpg,healthy,Healthy,0.999473,True
+TS_024,healthy026.jpg,healthy,Healthy,0.999633,True
+TS_025,healthy027.jpg,healthy,Healthy,0.999779,True
+TS_026,healthy035.jpg,healthy,Healthy,0.997575,True
+TS_027,healthy040.jpg,healthy,Healthy,0.998694,True
+TS_028,healthy046.jpg,healthy,Healthy,0.999529,True
+TS_029,healthy064.jpg,healthy,Esca,0.677356,False
+TS_030,healthy080.jpg,healthy,Healthy,0.997488,True
+TS_031,leaf blight001.jpg,leaf blight,Leaf blight,0.499139,True
+TS_032,leaf blight023.jpg,leaf blight,Leaf blight,0.52373,True
+TS_033,leaf blight031.jpg,leaf blight,Leaf blight,0.743594,True
+TS_034,leaf blight041.jpg,leaf blight,Leaf blight,0.713726,True
+TS_035,leaf blight046.jpg,leaf blight,Leaf blight,0.53933,True
+TS_036,leaf blight051.jpg,leaf blight,Leaf blight,0.443216,True
+TS_037,leaf blight058.jpg,leaf blight,Black rot,0.602995,False
+TS_038,leaf blight059.jpg,leaf blight,Black rot,0.579802,False
+TS_039,leaf blight077.jpg,leaf blight,Black rot,0.586051,False
+TS_040,leaf blight082.jpg,leaf blight,Leaf blight,0.399655,True
