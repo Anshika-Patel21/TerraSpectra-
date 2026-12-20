@@ -1,4 +1,5 @@
 import { canViewRaster } from '../utils/rasterValidation'
+import { getMapPerspective, getPerspectiveCameraOptions } from '../utils/mapPerspective'
 
 import './HeatmapMap.css'
 
@@ -65,6 +66,7 @@ function HeatmapMap({
 
   const [mapReady, setMapReady] = useState(false)
   const [basemap, setBasemap] = useState('street')
+  const [perspective, setPerspective] = useState('top-down')
   const [hoveredPixel, setHoveredPixel] = useState(null)
 
   useEffect(() => {
@@ -83,6 +85,11 @@ function HeatmapMap({
     mapRef.current = map
 
     map.addControl(new NavigationControl(), 'top-right')
+
+    // Keep the controls in sync when users tilt the map manually.
+    map.on('pitchend', () => {
+      setPerspective(getMapPerspective(map.getPitch()))
+    })
 
     map.on('load', () => {
       const overlay = new MapLibreOverlay({
@@ -213,13 +220,13 @@ function HeatmapMap({
       if (canViewRaster(uploadedRaster)) {
         mapRef.current.fitBounds(
           [[b.left, b.bottom], [b.right, b.top]],
-          { padding: 50, duration: 800, maxZoom: 18 }
+          { padding: 50, duration: 800, maxZoom: 18, pitch: mapRef.current.getPitch(), bearing: mapRef.current.getBearing() }
         )
       }
     } else if (mapMode === 'raster') {
       mapRef.current.fitBounds(
         [[79.95, 23.18], [79.96, 23.19]],
-        { padding: 50, duration: 800 }
+        { padding: 50, duration: 800, pitch: mapRef.current.getPitch(), bearing: mapRef.current.getBearing() }
       )
     } else {
       mapRef.current.flyTo({
@@ -250,6 +257,14 @@ function HeatmapMap({
       nextBasemap === 'satellite' ? satelliteStyle : streetStyle
     )
     setBasemap(nextBasemap)
+  }
+
+  const handlePerspectiveChange = (nextPerspective) => {
+    if (!mapReady || !mapRef.current) return
+
+    // Tilt only the camera; retain the current center, zoom and overlays.
+    setHoveredPixel(null)
+    mapRef.current.easeTo(getPerspectiveCameraOptions(nextPerspective))
   }
 
   const handleModeChange = (mode) => {
@@ -331,6 +346,32 @@ function HeatmapMap({
           onClick={() => handleBasemapChange('satellite')}
         >
           Satellite Map
+        </button>
+      </div>
+
+      <div className="heatmap-mode-controls"
+        role="group"
+        aria-label="Map perspective"
+        style={{ marginBottom: '12px', alignItems: 'center' }}>
+        <span>Perspective:</span>
+        <button
+          type="button"
+          className="heatmap-mode-button"
+          aria-pressed={perspective === 'top-down'}
+          disabled={!mapReady}
+          onClick={() => handlePerspectiveChange('top-down')}
+        >
+          2D View
+        </button>
+        <button
+          type="button"
+          className="heatmap-mode-button"
+          aria-pressed={perspective === 'tilted'}
+          disabled={!mapReady}
+          onClick={() => handlePerspectiveChange('tilted')}
+          title="Tilt the map camera to 55 degrees; terrain elevation is not rendered"
+        >
+          3D Perspective
         </button>
       </div>
 

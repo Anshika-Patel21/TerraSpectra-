@@ -40,6 +40,10 @@ The dashboard supports three visualization modes:
 
 Street and satellite basemaps preserve interactive polygon overlays.
 
+The Perspective controls switch between a 2D overhead camera and a 55-degree tilted view. The camera tilt does not represent terrain elevation or a new disease layer. Verify both views with risk, raster validation and uploaded raster modes, and repeat after switching the basemap.
+
+Camera preset tests: `node --test tests/mapPerspective.test.js` (from `frontend`).
+
 Uploaded raster coverage is estimated in acres using geographic bounding-box coordinates and a spherical Earth area calculation.
 
 ## Hyperspectral Raster Inspection
