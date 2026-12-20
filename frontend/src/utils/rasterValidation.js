@@ -1,4 +1,4 @@
-export function getRasterMapError(raster) {
+﻿export function getRasterMapError(raster) {
   if (!raster) {
     return 'No raster metadata available.'
   }
