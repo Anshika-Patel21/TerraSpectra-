@@ -6,7 +6,7 @@ import numpy as np  # type: ignore[import-not-found]
 from scipy.io import loadmat
 
 from app.services.hyperspectral_pca import HyperspectralPCA
-
+from app.services.raster_prediction_service import predict_raster
 from pathlib import Path
 
 from fastapi import FastAPI, UploadFile, File, HTTPException, Query
@@ -464,3 +464,75 @@ async def reduce_hyperspectral_pca(
     finally:
         if temp_path and os.path.exists(temp_path):
             os.remove(temp_path)
+
+# ==========================================================
+# FULL RASTER PREDICTION
+# ==========================================================
+
+@app.post("/predict-raster")
+async def predict_raster_endpoint(
+    file: UploadFile = File(...),
+    batch_size: int = Query(32, gt=0, le=256)
+):
+
+    if not file.filename:
+        raise HTTPException(
+            status_code=400,
+            detail="Filename is required"
+        )
+
+    suffix = Path(file.filename).suffix.lower()
+
+    if suffix not in [".tif", ".tiff"]:
+        raise HTTPException(
+            status_code=400,
+            detail="Only TIFF and GeoTIFF files are supported"
+        )
+
+    contents = await file.read()
+
+    if not contents:
+        raise HTTPException(
+            status_code=400,
+            detail="Empty raster uploaded"
+        )
+
+    temp_dir = tempfile.mkdtemp(
+        prefix="terraspectra_prediction_"
+    )
+
+    try:
+        input_path = Path(temp_dir) / f"input{suffix}"
+
+        output_path = Path(temp_dir) / "prediction.tif"
+
+        input_path.write_bytes(contents)
+
+        result = predict_raster(
+            input_path=str(input_path),
+            output_path=str(output_path),
+            batch_size=batch_size
+        )
+
+        return FileResponse(
+            path=output_path,
+            media_type="image/tiff",
+            filename=f"{Path(file.filename).stem}_prediction.tif",
+            background=BackgroundTask(
+                shutil.rmtree,
+                temp_dir,
+                ignore_errors=True
+            )
+        )
+
+    except (ValueError, FileNotFoundError, OSError) as e:
+
+        shutil.rmtree(
+            temp_dir,
+            ignore_errors=True
+        )
+
+        raise HTTPException(
+            status_code=400,
+            detail=str(e)
+        )
