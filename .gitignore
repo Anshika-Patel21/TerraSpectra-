@@ -258,3 +258,14 @@ reports/standalone_test_predictions.csv
 __pycache__/
 *.py[cod]
 
+
+# TerraSpectra local datasets and test outputs
+backend/data/
+api_test_dataset_40/
+api_test_dataset_40.zip
+
+# Local backup files
+*.backup
+*.backup.py
+*.pre_nodata_fix.py
+backend/app/services/model_adapter_mobilenet_backup.py
