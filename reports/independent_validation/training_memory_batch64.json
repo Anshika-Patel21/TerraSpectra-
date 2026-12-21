@@ -1,0 +1,74 @@
+{
+  "dataset": "Real Salinas corrected (crop/land-cover data)",
+  "cube_shape": [
+    512,
+    217,
+    204
+  ],
+  "device": "cpu",
+  "threads": 3,
+  "architecture": "Fresh full hybrid 3D-CNN + DeiT",
+  "checkpoint_written": false,
+  "batch_size": 64,
+  "steps": 3,
+  "training_centers_only": true,
+  "scene_storage_bytes": 90660864,
+  "patch_extraction": {
+    "legacy_batch_seconds": 1.52501,
+    "bounded_batch_seconds": 0.02069,
+    "exact_patch_parity": true
+  },
+  "parameter_count": 5378512,
+  "steps_results": [
+    {
+      "step": 1,
+      "batch_shape": [
+        64,
+        1,
+        204,
+        9,
+        9
+      ],
+      "input_tensor_bytes": 4230144,
+      "loss": 3.046015,
+      "seconds": 3.795,
+      "finite_gradients": true,
+      "parameter_update": true,
+      "process_peak_rss_mib": 2205.44
+    },
+    {
+      "step": 2,
+      "batch_shape": [
+        64,
+        1,
+        204,
+        9,
+        9
+      ],
+      "input_tensor_bytes": 4230144,
+      "loss": 2.943773,
+      "seconds": 2.562,
+      "finite_gradients": true,
+      "parameter_update": true,
+      "process_peak_rss_mib": 2258.88
+    },
+    {
+      "step": 3,
+      "batch_shape": [
+        64,
+        1,
+        204,
+        9,
+        9
+      ],
+      "input_tensor_bytes": 4230144,
+      "loss": 2.220916,
+      "seconds": 2.69,
+      "finite_gradients": true,
+      "parameter_update": true,
+      "process_peak_rss_mib": 2261.8
+    }
+  ],
+  "process_peak_rss_mib": 2261.8,
+  "scope": "Forward, backward and optimizer updates only; no complete training/accuracy/GPU claim."
+}

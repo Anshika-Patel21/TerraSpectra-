@@ -147,3 +147,7 @@ For the full integration evidence and remaining limitations, see [Final integrat
 ## Additional performance and independent spatial evaluation
 
 See [independent validation and performance](../../docs/INDEPENDENT_VALIDATION_AND_PERFORMANCE.md) for dense engineering benchmark, API throttling/Server-Timing, real Salinas blocked-split results, reproducible evaluation commands, and remaining gaps. See [disease dataset preparation](../../docs/HYPERSPECTRAL_DISEASE_DATASET_PREPARATION.md) for vetted datasets and train-only preprocessing.
+
+## Backend training memory audit and real spectral raster roundtrip
+
+The training dataset now performs bounded patch extraction with reflected edges instead of padding the full scene per sample. Real Salinas training batch size 64 completed three full hybrid optimizer steps with finite gradients and a measured CPU peak process RSS of 2,261.80 MiB. The complete real 512 × 217 × 204 cube was tiled into 32 tiles and stitched with all 22,665,216 spectral values preserved; it has no geographic CRS. All 54 backend tests passed. See [training memory and real raster validation](TRAINING_MEMORY_AND_REAL_RASTER_VALIDATION.md) for measurements and reproduction.
