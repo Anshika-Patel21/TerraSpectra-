@@ -1,0 +1,21 @@
+{
+  "fixture": "Dense synthetic input; real trained hybrid API (not accuracy evaluation)",
+  "size": 32,
+  "valid_pixels": 1024,
+  "device": "cpu",
+  "input_bytes": 837376,
+  "runs": [
+    {
+      "stage": "cold",
+      "end_to_end_seconds": 18.026,
+      "pixels_per_second": 56.81,
+      "server_timing": "copy;dur=8.329, inference;dur=17997.472"
+    },
+    {
+      "stage": "warm",
+      "end_to_end_seconds": 10.73,
+      "pixels_per_second": 95.43,
+      "server_timing": "copy;dur=0.389, inference;dur=10720.540"
+    }
+  ]
+}

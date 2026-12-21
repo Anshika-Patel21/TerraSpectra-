@@ -1,0 +1,28 @@
+{
+  "input_file": "dense.tif",
+  "output_file": "classes.tif",
+  "height": 1700,
+  "width": 1700,
+  "total_pixels": 2890000,
+  "valid_pixels": 2890000,
+  "predicted_pixels": 2890000,
+  "nodata_pixels": 0,
+  "classes_detected": [
+    1,
+    2
+  ],
+  "tile_size": 64,
+  "batch_size": 32,
+  "model": "Synthetic engineering fixture (not trained inference)",
+  "status": "success",
+  "source_file_bytes": 2436573458,
+  "decoded_cube_bytes": 2358240000,
+  "generation_seconds": 4.161,
+  "inference_pipeline_seconds": 52.655,
+  "verified_pixels_per_second": 54885.63,
+  "verified_every_pixel": true,
+  "trained_model": false,
+  "peak_process_rss_MiB": 401.12,
+  "verification": "exact expected class every pixel",
+  "device": "CPU engineering fixture"
+}

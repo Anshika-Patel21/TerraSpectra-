@@ -35,7 +35,9 @@ def _read_valid(src, window):
     masked = src.read(window=window, out_dtype="float32", masked=True)
     values = np.asarray(masked.data)
     valid = np.isfinite(values).all(axis=0)
-    valid &= ~np.ma.getmaskarray(masked).any(axis=0)
+    mask = np.ma.getmask(masked)
+    if mask is not np.ma.nomask:
+        valid &= ~np.asarray(mask).any(axis=0)
     return values, valid
 
 
@@ -53,7 +55,8 @@ def _scene_statistics(src, tile_size):
         n = int(valid.sum())
         if not n:
             continue
-        values = data[:, valid].astype(np.float64)
+        values = (data.reshape(SPECTRAL_BANDS, -1) if valid.all()
+                  else data[:, valid]).astype(np.float64)
         tile_mean = values.mean(axis=1)
         values -= tile_mean[:, None]
         tile_m2 = np.einsum("ij,ij->i", values, values)
@@ -79,8 +82,10 @@ def _normalized_halo(src, window, padding, mean, std):
         return None, core_valid
     # Mean substitution in standardized space is zero. Invalid centers are
     # never classified; this only supplies neutral context to valid neighbors.
-    normalized = np.zeros(data.shape, dtype=np.float32)
-    if valid.any():
+    if valid.all():
+        normalized = ((data - mean[:, None, None]) / std[:, None, None]).astype(np.float32)
+    else:
+        normalized = np.zeros(data.shape, dtype=np.float32)
         normalized[:, valid] = (
             (data[:, valid] - mean[:, None]) / std[:, None]
         ).astype(np.float32)
@@ -89,18 +94,21 @@ def _normalized_halo(src, window, padding, mean, std):
         (r0 - (row - padding), row + h + padding - r1),
         (c0 - (col - padding), col + w + padding - c1),
     )
-    return np.pad(normalized, pad, mode="reflect"), core_valid
+    return (np.pad(normalized, pad, mode="reflect") if any(a or b for a, b in pad)
+            else normalized), core_valid
 
 
 def _classify_tile(adapter, halo, valid, batch_size):
     result = np.zeros(valid.shape, dtype=np.uint8)
     coordinates = np.argwhere(valid)
     patch_size = adapter.patch_size
+    if not len(coordinates):
+        return result
+    windows = np.lib.stride_tricks.sliding_window_view(
+        halo, (patch_size, patch_size), axis=(1, 2)).transpose(1, 2, 0, 3, 4)
     for start in range(0, len(coordinates), batch_size):
         batch = coordinates[start:start + batch_size]
-        patches = np.stack([
-            halo[:, r:r + patch_size, c:c + patch_size] for r, c in batch
-        ])
+        patches = np.ascontiguousarray(windows[batch[:, 0], batch[:, 1]])
         ids = np.asarray(adapter.predict_patch_classes(patches))
         if (ids.shape != (len(batch),) or not np.issubdtype(ids.dtype, np.integer)
                 or np.any((ids < 1) | (ids > 16))):
@@ -118,6 +126,8 @@ def predict_raster(input_path: str, output_path: str, batch_size: int = 32,
     The Salinas taxonomy is crop/land cover, not disease risk.
     """
     global _default_adapter
+    model_name = getattr(adapter, "output_model_name", "Hybrid 3D-CNN + DeiT")
+    taxonomy = getattr(adapter, "output_taxonomy", "Salinas")
     input_path, output_path = Path(input_path), Path(output_path)
     if not input_path.is_file():
         raise FileNotFoundError(f"Input raster not found: {input_path}")
@@ -158,7 +168,7 @@ def predict_raster(input_path: str, output_path: str, batch_size: int = 32,
                 classes = set()
                 predicted = 0
                 with rasterio.open(temporary, "w", **profile) as dst:
-                    dst.update_tags(model="Hybrid 3D-CNN + DeiT", taxonomy="Salinas",
+                    dst.update_tags(model=model_name, taxonomy=taxonomy,
                                     nodata_policy="all_bands_valid; mean_filled_context")
                     for window in _windows(height, width, tile_size):
                         if valid_count:
@@ -188,6 +198,6 @@ def predict_raster(input_path: str, output_path: str, batch_size: int = 32,
         "classes_detected": sorted(classes),
         "tile_size": tile_size,
         "batch_size": batch_size,
-        "model": "Hybrid 3D-CNN + DeiT",
+        "model": model_name,
         "status": "success",
     }
