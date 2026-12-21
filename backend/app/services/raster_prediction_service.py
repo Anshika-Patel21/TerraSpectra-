@@ -14,10 +14,11 @@ def predict_raster(
     batch_size: int = 32
 ):
     """
-    Run hybrid model inference on every pixel
+    Run hybrid model inference on valid pixels
     of a 204-band hyperspectral GeoTIFF.
 
-    Saves a single-band classification GeoTIFF.
+    NoData pixels are excluded from inference
+    and preserved as 0 in the output map.
     """
 
     input_path = Path(input_path)
@@ -31,7 +32,6 @@ def predict_raster(
     if batch_size <= 0:
         raise ValueError("Batch size must be positive.")
 
-    # 1. Read hyperspectral raster
     with rasterio.open(input_path) as src:
 
         if src.count != 204:
@@ -50,42 +50,46 @@ def predict_raster(
 
         output_profile = src.profile.copy()
 
-    if not np.isfinite(cube).all():
-        raise ValueError("Raster contains invalid values.")
+        valid_mask = src.dataset_mask() > 0
 
-    # 2. Generate coordinates for every pixel
-    coordinates = [
-        (row, col)
-        for row in range(height)
-        for col in range(width)
+        if src.nodata is not None:
+            valid_mask &= ~np.all(
+                cube == src.nodata,
+                axis=2
+            )
+
+    finite_mask = np.isfinite(cube).all(axis=2)
+    valid_mask &= finite_mask
+
+    valid_coordinates = [
+        (int(row), int(col))
+        for row, col in np.argwhere(valid_mask)
     ]
 
-    # 3. Load trained hybrid model
-    adapter = HyperspectralHybridAdapter()
-
-    # 4. Run batch inference
-    results = adapter.predict_pixels(
-        cube,
-        coordinates,
-        batch_size=batch_size
-    )
-
-    # 5. Create classification map
     prediction_map = np.zeros(
         (height, width),
         dtype=np.uint8
     )
 
-    for result in results:
+    if valid_coordinates:
 
-        row = result["row"]
-        col = result["column"]
+        adapter = HyperspectralHybridAdapter()
 
-        prediction_map[row, col] = (
-            result["dataset_class_id"]
+        results = adapter.predict_pixels(
+            cube,
+            valid_coordinates,
+            batch_size=batch_size
         )
 
-    # 6. Prepare output GeoTIFF
+        for result in results:
+
+            row = result["row"]
+            col = result["column"]
+
+            prediction_map[row, col] = (
+                result["dataset_class_id"]
+            )
+
     output_profile.update(
         driver="GTiff",
         count=1,
@@ -99,7 +103,6 @@ def predict_raster(
         exist_ok=True
     )
 
-    # 7. Save prediction map
     with rasterio.open(
         output_path,
         "w",
@@ -108,15 +111,23 @@ def predict_raster(
 
         dst.write(prediction_map, 1)
 
+    predicted_pixels = int(np.count_nonzero(prediction_map))
+
     return {
         "input_file": input_path.name,
         "output_file": output_path.name,
         "height": height,
         "width": width,
         "total_pixels": height * width,
-        "predicted_pixels": len(results),
+        "valid_pixels": len(valid_coordinates),
+        "predicted_pixels": predicted_pixels,
+        "nodata_pixels": int(
+            height * width - len(valid_coordinates)
+        ),
         "classes_detected": sorted(
-            np.unique(prediction_map).tolist()
+            int(x)
+            for x in np.unique(prediction_map)
+            if x != 0
         ),
         "model": "Hybrid 3D-CNN + DeiT",
         "status": "success"

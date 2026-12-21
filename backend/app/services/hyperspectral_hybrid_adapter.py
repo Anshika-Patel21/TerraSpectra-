@@ -1,3 +1,4 @@
+import os
 import numpy as np
 import torch
 import torch.nn.functional as F
@@ -46,11 +47,25 @@ class HyperspectralHybridAdapter:
 
     def __init__(self):
 
-        self.device = torch.device(
-            "mps" if torch.backends.mps.is_available()
-            else "cuda" if torch.cuda.is_available()
-            else "cpu"
-        )
+        requested_device = os.getenv("TERRASPECTRA_DEVICE", "auto").lower()
+
+        if requested_device == "auto":
+            requested_device = (
+                "mps" if torch.backends.mps.is_available()
+                else "cuda" if torch.cuda.is_available()
+                else "cpu"
+            )
+
+        if requested_device not in ("cpu", "mps", "cuda"):
+            raise ValueError("Invalid TERRASPECTRA_DEVICE")
+
+        if requested_device == "mps" and not torch.backends.mps.is_available():
+            raise RuntimeError("MPS is not available")
+
+        if requested_device == "cuda" and not torch.cuda.is_available():
+            raise RuntimeError("CUDA is not available")
+
+        self.device = torch.device(requested_device)
 
         backend_dir = Path(__file__).resolve().parents[2]
         project_dir = Path(__file__).resolve().parents[3]
