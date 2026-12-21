@@ -18,8 +18,13 @@ def predict_raster(
     """
     Memory-efficient tile-wise inference for 204-band GeoTIFFs.
 
-    Uses global per-band normalization statistics, overlapping
-    tiles for 9x9 patches, and preserves NoData pixels as 0.
+    Features:
+    - Tile-wise raster processing
+    - Global per-band normalization
+    - NoData-aware statistics
+    - Invalid pixel exclusion
+    - 9x9 patch context using halo
+    - NoData pixels preserved as 0
     """
 
     input_path = Path(input_path)
@@ -52,10 +57,20 @@ def predict_raster(
         width = src.width
         total_pixels = height * width
 
-        # Pass 1: Calculate global per-band statistics.
-        # This preserves the original whole-raster normalization.
-        band_sum = np.zeros(src.count, dtype=np.float64)
-        band_sum_sq = np.zeros(src.count, dtype=np.float64)
+        # -----------------------------------------
+        # PASS 1: Calculate NoData-aware statistics
+        # -----------------------------------------
+
+        band_sum = np.zeros(
+            src.count,
+            dtype=np.float64
+        )
+
+        band_sum_sq = np.zeros(
+            src.count,
+            dtype=np.float64
+        )
+
         pixel_count = 0
 
         for _, window in src.block_windows(1):
@@ -64,35 +79,70 @@ def predict_raster(
                 window=window
             ).astype(np.float64)
 
-            if not np.isfinite(block).all():
-                raise ValueError(
-                    "Raster contains NaN or infinite values."
+            # Dataset-level validity mask
+            valid_mask = (
+                src.dataset_mask(window=window) > 0
+            )
+
+            # Exclude explicit NoData pixels
+            if src.nodata is not None:
+                valid_mask &= ~np.all(
+                    block == src.nodata,
+                    axis=0
                 )
 
-            block = np.moveaxis(block, 0, -1)
-            pixels = block.reshape(-1, src.count)
+            # Exclude NaN and infinite pixels
+            valid_mask &= np.isfinite(
+                block
+            ).all(axis=0)
+
+            if not np.any(valid_mask):
+                continue
+
+            # Shape: (valid_pixels, bands)
+            pixels = block[:, valid_mask].T
 
             band_sum += pixels.sum(axis=0)
-            band_sum_sq += np.square(pixels).sum(axis=0)
+
+            band_sum_sq += np.square(
+                pixels
+            ).sum(axis=0)
+
             pixel_count += pixels.shape[0]
 
         if pixel_count == 0:
-            raise ValueError("Raster contains no pixels.")
+            raise ValueError(
+                "Raster contains no valid pixels."
+            )
 
+        # Global per-band mean and standard deviation
         mean = band_sum / pixel_count
 
         variance = (
             band_sum_sq / pixel_count
         ) - np.square(mean)
 
-        std = np.sqrt(np.maximum(variance, 0.0))
+        std = np.sqrt(
+            np.maximum(variance, 0.0)
+        )
 
-        mean = mean.reshape(1, 1, -1).astype(np.float32)
-        std = std.reshape(1, 1, -1).astype(np.float32)
+        mean = mean.reshape(
+            1, 1, -1
+        ).astype(np.float32)
 
-        normalization_stats = (mean, std)
+        std = std.reshape(
+            1, 1, -1
+        ).astype(np.float32)
 
-        # Prepare output GeoTIFF.
+        normalization_stats = (
+            mean,
+            std
+        )
+
+        # -----------------------------------------
+        # PREPARE OUTPUT RASTER
+        # -----------------------------------------
+
         output_profile = src.profile.copy()
 
         output_profile.update(
@@ -112,15 +162,23 @@ def predict_raster(
         predicted_pixels = 0
         classes_detected = set()
 
+        # -----------------------------------------
+        # PASS 2: Tile-wise inference
+        # -----------------------------------------
+
         with rasterio.open(
             output_path,
             "w",
             **output_profile
         ) as dst:
 
-            # Pass 2: Read, predict and write one tile at a time.
-            for row in range(0, height, tile_size):
-                for col in range(0, width, tile_size):
+            for row in range(
+                0, height, tile_size
+            ):
+
+                for col in range(
+                    0, width, tile_size
+                ):
 
                     core_height = min(
                         tile_size,
@@ -132,9 +190,16 @@ def predict_raster(
                         width - col
                     )
 
-                    # Expand the read window to preserve 9x9 context.
-                    read_row = max(0, row - halo)
-                    read_col = max(0, col - halo)
+                    # Read expanded window with halo
+                    read_row = max(
+                        0,
+                        row - halo
+                    )
+
+                    read_col = max(
+                        0,
+                        col - halo
+                    )
 
                     read_bottom = min(
                         height,
@@ -153,14 +218,20 @@ def predict_raster(
                         read_bottom - read_row
                     )
 
+                    # Read tile data
                     cube = np.moveaxis(
-                        src.read(window=read_window),
+                        src.read(
+                            window=read_window
+                        ),
                         0,
                         -1
                     ).astype(np.float32)
 
+                    # Identify valid pixels
                     read_mask = (
-                        src.dataset_mask(window=read_window) > 0
+                        src.dataset_mask(
+                            window=read_window
+                        ) > 0
                     )
 
                     if src.nodata is not None:
@@ -169,16 +240,27 @@ def predict_raster(
                             axis=2
                         )
 
-                    finite_mask = np.isfinite(cube).all(axis=2)
+                    finite_mask = np.isfinite(
+                        cube
+                    ).all(axis=2)
+
                     read_mask &= finite_mask
 
-                    # Core tile coordinates inside expanded read window.
+                    # Replace invalid pixel spectra with
+                    # global per-band means.
+                    # This prevents NaN/Inf/NoData values
+                    # from entering model patches.
+                    cube[~read_mask] = mean.reshape(-1)
+
+                    # Core tile coordinates inside read window
                     local_row = row - read_row
                     local_col = col - read_col
 
                     core_mask = read_mask[
-                        local_row:local_row + core_height,
-                        local_col:local_col + core_width
+                        local_row:
+                        local_row + core_height,
+                        local_col:
+                        local_col + core_width
                     ]
 
                     coordinates = [
@@ -186,7 +268,9 @@ def predict_raster(
                             int(r + local_row),
                             int(c + local_col)
                         )
-                        for r, c in np.argwhere(core_mask)
+                        for r, c in np.argwhere(
+                            core_mask
+                        )
                     ]
 
                     tile_prediction = np.zeros(
@@ -213,19 +297,28 @@ def predict_raster(
                                 result["column"] - local_col
                             )
 
-                            class_id = result["dataset_class_id"]
+                            class_id = (
+                                result["dataset_class_id"]
+                            )
 
                             tile_prediction[
                                 output_row,
                                 output_col
                             ] = class_id
 
-                            classes_detected.add(class_id)
+                            classes_detected.add(
+                                class_id
+                            )
 
-                        predicted_pixels += len(results)
+                        predicted_pixels += len(
+                            results
+                        )
 
-                    valid_pixels += len(coordinates)
+                    valid_pixels += len(
+                        coordinates
+                    )
 
+                    # Write only the core tile
                     core_window = Window(
                         col,
                         row,
@@ -247,9 +340,12 @@ def predict_raster(
         "total_pixels": total_pixels,
         "valid_pixels": valid_pixels,
         "predicted_pixels": predicted_pixels,
-        "nodata_pixels": total_pixels - valid_pixels,
+        "nodata_pixels": (
+            total_pixels - valid_pixels
+        ),
         "classes_detected": sorted(
-            int(x) for x in classes_detected
+            int(x)
+            for x in classes_detected
         ),
         "tile_size": tile_size,
         "model": "Hybrid 3D-CNN + DeiT",
