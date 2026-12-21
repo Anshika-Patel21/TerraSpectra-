@@ -263,7 +263,7 @@ class HyperspectralHybridAdapter:
         result["model"] = "Hybrid 3D-CNN + DeiT"
 
         return result
-    def predict_pixels(self, cube, coordinates, batch_size=32):
+    def predict_pixels(self, cube, coordinates, batch_size=32, normalization_stats=None):
 
         self.load_model()
 
@@ -286,8 +286,14 @@ class HyperspectralHybridAdapter:
             if not (0 <= row < height and 0 <= col < width):
                 raise ValueError(f"Invalid coordinate: {(row, col)}")
 
-        # Normalize the cube only once
-        normalized = self.normalize_cube(cube)
+        # Use global raster statistics when supplied.
+        if normalization_stats is None:
+            normalized = self.normalize_cube(cube)
+        else:
+            mean, std = normalization_stats
+            normalized = (
+                (cube - mean) / np.maximum(std, 1e-6)
+            ).astype(np.float32)
 
         cube_tensor = torch.from_numpy(
             np.ascontiguousarray(normalized)
