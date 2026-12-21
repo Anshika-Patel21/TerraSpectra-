@@ -1,0 +1,21 @@
+{
+  "dataset": "Real Salinas corrected, airborne hyperspectral benchmark",
+  "source_sha256": "5ec1c0d22f56d18ecd336f8e35735863c0f160682e04e0c18ef3f89a3334d87d",
+  "shape": [
+    512,
+    217,
+    204
+  ],
+  "source_tiff_bytes": 106958407,
+  "tile_size": 64,
+  "tile_count": 32,
+  "pixels_verified": 111104,
+  "spectral_values_verified": 22665216,
+  "exact_roundtrip": true,
+  "georeferenced": false,
+  "spectral_profile_bands": 204,
+  "convert_seconds": 0.436,
+  "tiling_seconds": 0.721,
+  "stitching_seconds": 0.765,
+  "scope": "Real spectral data, local pixel grid only; not actual satellite GPS or multi-GiB input."
+}

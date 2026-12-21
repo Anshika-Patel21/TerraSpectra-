@@ -12,7 +12,9 @@ import torch
 
 import torch.nn as nn
 
-from torch.utils.data import Dataset, DataLoader
+from torch.utils.data import DataLoader
+
+from app.services.salinas_patch_dataset import SalinasPatchDataset
 
 from sklearn.model_selection import train_test_split
 
@@ -138,57 +140,8 @@ cube = (cube - mean) / np.maximum(std, 1e-6)
 
 # ---------------- PATCH DATASET ----------------
 
-class SalinasDataset(Dataset):
-
-    def __init__(self, cube, coordinates, labels):
-
-        self.cube = cube
-
-        self.coordinates = coordinates
-
-        self.labels = labels
-
-    def __len__(self):
-
-        return len(self.labels)
-
-    def __getitem__(self, index):
-
-        row, col = self.coordinates[index]
-
-        half = PATCH_SIZE // 2
-
-        padded = np.pad(
-
-            self.cube,
-
-            ((half, half), (half, half), (0, 0)),
-
-            mode="reflect"
-
-        )
-
-        patch = padded[
-
-            row:row + PATCH_SIZE,
-
-            col:col + PATCH_SIZE,
-
-            :
-
-        ]
-
-        patch = np.transpose(patch, (2, 0, 1))
-
-        patch = np.expand_dims(patch, axis=0)
-
-        return (
-
-            torch.from_numpy(np.ascontiguousarray(patch)).float(),
-
-            torch.tensor(self.labels[index], dtype=torch.long)
-
-        )
+# Share one cube, reflect only edge indices, and materialize one patch per item.
+SalinasDataset = SalinasPatchDataset
 
 coordinates = np.argwhere(gt > 0)
 
@@ -224,7 +177,7 @@ val_coords, test_coords, val_y, test_y = train_test_split(
 
 train_loader = DataLoader(
 
-    SalinasDataset(cube, train_coords, train_y),
+    SalinasDataset(cube, train_coords, train_y, patch_size=PATCH_SIZE),
 
     batch_size=BATCH_SIZE, shuffle=True, num_workers=0,
 
@@ -234,7 +187,7 @@ train_loader = DataLoader(
 
 val_loader = DataLoader(
 
-    SalinasDataset(cube, val_coords, val_y),
+    SalinasDataset(cube, val_coords, val_y, patch_size=PATCH_SIZE),
 
     batch_size=BATCH_SIZE, shuffle=False, num_workers=0
 
@@ -242,7 +195,7 @@ val_loader = DataLoader(
 
 test_loader = DataLoader(
 
-    SalinasDataset(cube, test_coords, test_y),
+    SalinasDataset(cube, test_coords, test_y, patch_size=PATCH_SIZE),
 
     batch_size=BATCH_SIZE, shuffle=False, num_workers=0
 

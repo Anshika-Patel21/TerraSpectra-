@@ -316,3 +316,7 @@ MPS uses CPU fallback for unsupported operations; the supplied timings are not n
 ## Additional validation
 
 The [independent validation report](INDEPENDENT_VALIDATION_AND_PERFORMANCE.md) records fully dense synthetic raster engineering verification, real trained-model small-raster API timings, real Salinas spatial-block baseline/pilot evaluation, and the revised 51-test backend suite. The [disease dataset preparation report](HYPERSPECTRAL_DISEASE_DATASET_PREPARATION.md) documents the verified source catalogs and synthetic preprocessing verification.
+
+## Backend training memory and real spectral raster validation
+
+Anshika optimized the hybrid training data loader to avoid full-scene padding per sample and validated a real Salinas batch of 64 with a fresh full hybrid model through three successful backward passes and optimizer updates. Peak process RSS was 2,261.80 MiB on CPU. A separate real Salinas raster roundtrip verified 32 tiles and exact preservation of all 22,665,216 spectral values (no geographic CRS). The backend suite passed 54/54 tests. See [backend training audit](../backend/docs/TRAINING_MEMORY_AND_REAL_RASTER_VALIDATION.md). This does not claim multi-GiB GPU inference, full training convergence, or real disease forecasting.
