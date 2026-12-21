@@ -151,7 +151,7 @@ Invalid geographic metadata does not prevent otherwise valid raster inspection.
 - Historical records use inspection timestamps rather than satellite acquisition timestamps.
 - Historical storage is browser-local and limited to 20 records.
 - Raster uploads have a 50 MiB frontend limit.
-- Local sparse-valid multi-GB raster inference and reported MPS/173 MB synthetic stress-test results are documented below. Real dense multi-GB throughput, actual multi-GB HTTP uploads and accelerator performance on the integrated revision remain unverified.
+- Local sparse-valid multi-GB raster inference and reported MPS/173 MB synthetic stress-test results are documented below. Fully dense multi-GB service engineering stress testing is now verified separately; actual trained-model dense multi-GB throughput, multi-GB HTTP uploads and accelerator performance remain unverified.
 - Satellite imagery availability and production licensing require verification.
 - Frontend bundle-size and Rasterio deprecation warnings remain non-blocking.
 - Fresh-environment installation has not been independently verified.
@@ -274,7 +274,7 @@ Anshika’s personal-branch improvements extend the integrated prototype with:
 | Actual PCA API route and frontend result | Passed in isolated FastAPI server, generated 16 × 16 × 204 cube reduced to 16 × 16 × 30 |
 | Invalid PCA file and paired historical profiles | Passed in browser fixture test |
 
-The PCA test used the actual route and service without loading unrelated model adapters. The isolated environment used its installed scientific packages, not a fresh installation of the complete pinned backend environment. No real Salinas PCA run, live DEM provider coverage test or new prediction-accuracy evaluation was performed. The historical comparison is not evidence of dated disease progression. See the [frontend live acceptance checklist](../frontend/README.md#live-acceptance-checklist).
+The PCA test used the actual route and service without loading unrelated model adapters. The isolated environment used its installed scientific packages, not a fresh installation of the complete pinned backend environment. At that stage, no real Salinas PCA run, live DEM provider coverage test or new prediction-accuracy evaluation was performed. Subsequent real Salinas PCA and spatial evaluation are documented below. The historical comparison is not evidence of dated disease progression. See the [frontend live acceptance checklist](../frontend/README.md#live-acceptance-checklist).
 
 ## Windowed Backend Raster Engineering — December 21, 2026 (IST)
 
@@ -311,4 +311,8 @@ Alphia's [GPU and raster stress-test report](../backend/BENCHMARK_REPORT.md) rec
 
 Independent integrated-revision validation: 48/48 backend tests passed on CPU (including trained-checkpoint API parity and device configuration tests), with dependency consistency verified via pip check. The added RGB 40-image API runner is included; Alphia's commit does not include a new results CSV, and this reconciliation does not claim a new 40-image evaluation.
 
-MPS uses CPU fallback for unsupported operations; the supplied timings are not native GPU-only results. The remaining evaluation gaps are a real, dense multi-GB raster and large HTTP upload; final accelerator rerun (MPS/CUDA); independent spatial generalization; and actual disease-labelled hyperspectral/temporal forecasting validation. The Salinas classifier still predicts crop/land-cover categories, and the GIS risk demonstration must not be represented as a validated disease forecast.
+MPS uses CPU fallback for unsupported operations; the supplied timings are not native GPU-only results. The remaining evaluation gaps are dense multi-GB trained-model inference and large HTTP upload; final accelerator rerun (MPS/CUDA); full independent hybrid and external-scene evaluation; and actual disease-labelled hyperspectral/temporal forecasting validation. The Salinas classifier still predicts crop/land-cover categories, and the GIS risk demonstration must not be represented as a validated disease forecast.
+
+## Additional validation
+
+The [independent validation report](INDEPENDENT_VALIDATION_AND_PERFORMANCE.md) records fully dense synthetic raster engineering verification, real trained-model small-raster API timings, real Salinas spatial-block baseline/pilot evaluation, and the revised 51-test backend suite. The [disease dataset preparation report](HYPERSPECTRAL_DISEASE_DATASET_PREPARATION.md) documents the verified source catalogs and synthetic preprocessing verification.

@@ -1,5 +1,7 @@
 import os
 import tempfile
+import time
+from threading import BoundedSemaphore
 import shutil
 import zipfile
 import numpy as np  # type: ignore[import-not-found]
@@ -58,6 +60,10 @@ hybrid_adapter = HyperspectralHybridAdapter()
 # instead of materializing a second full upload in Python memory.
 RASTER_UPLOAD_CHUNK_BYTES = 1024 * 1024
 MAX_RASTER_UPLOAD_BYTES = 8 * 1024**3
+# Avoid concurrent multi-GB inference copies in the same server process.
+# Multipart parsing may already have spooled the request, so deployment-level
+# request size and concurrency limits remain necessary.
+_raster_job_slot = BoundedSemaphore(1)
 
 
 def _copy_raster_upload(source, destination):
@@ -449,6 +455,7 @@ def predict_raster_endpoint(
     # unrelated async endpoints responsive during CPU/GPU inference.
     temp_dir = None
     response_ready = False
+    acquired = False
     try:
         if not file.filename:
             raise HTTPException(status_code=400, detail="Filename is required")
@@ -456,10 +463,16 @@ def predict_raster_endpoint(
         if suffix not in [".tif", ".tiff"]:
             raise HTTPException(status_code=400, detail="Only TIFF and GeoTIFF files are supported")
 
+        acquired = _raster_job_slot.acquire(blocking=False)
+        if not acquired:
+            raise HTTPException(status_code=503, detail="Raster inference is busy; retry shortly.",
+                                headers={"Retry-After": "10"})
         temp_dir = tempfile.mkdtemp(prefix="terraspectra_prediction_")
         input_path = Path(temp_dir) / f"input{suffix}"
         output_path = Path(temp_dir) / "prediction.tif"
+        start_copy = time.perf_counter()
         _copy_raster_upload(file.file, input_path)
+        start_inference = time.perf_counter()
 
         predict_raster(
             input_path=str(input_path),
@@ -468,9 +481,12 @@ def predict_raster_endpoint(
             tile_size=tile_size,
             adapter=hybrid_adapter,
         )
+        finished = time.perf_counter()
         response = FileResponse(
             path=output_path,
             media_type="image/tiff",
+            headers={"Server-Timing": f"copy;dur={(start_inference-start_copy)*1000:.3f}, "
+                                      f"inference;dur={(finished-start_inference)*1000:.3f}"},
             filename=f"{Path(file.filename).stem}_prediction.tif",
             background=BackgroundTask(shutil.rmtree, temp_dir, ignore_errors=True),
         )
@@ -486,3 +502,5 @@ def predict_raster_endpoint(
         finally:
             if temp_dir and not response_ready:
                 shutil.rmtree(temp_dir, ignore_errors=True)
+            if acquired:
+                _raster_job_slot.release()

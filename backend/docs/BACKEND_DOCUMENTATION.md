@@ -110,7 +110,7 @@ Observed result: 1700 × 1700 × 204, uncompressed 2.269 GiB on disk, 64 valid a
 
 Hybrid inference accepts `TERRASPECTRA_DEVICE=auto|cpu|mps|cuda` before server startup. Auto prefers MPS, then CUDA, then CPU. Unavailable explicitly selected accelerators raise an error. On Apple Silicon, set `PYTORCH_ENABLE_MPS_FALLBACK=1` **before Python starts** for unsupported operations such as adaptive average pooling. This setting means CPU fallback may occur, not that all operations run on GPU. The benchmark CLI can explicitly select a device independently of the environment.
 
-Alphia's original [benchmark report](../BENCHMARK_REPORT.md) records 100% CPU/MPS output agreement on 111,104 Salinas pixels, preservation of 100 NoData pixels and successful classification of 444,416 pixels in a dense synthetic 173 MB raster. These are reported branch-specific results, not newly verified GPU timings on the integrated revision. A real dense multi-GB fixture and final MPS/CUDA rerun are still needed.
+Alphia's original [benchmark report](../BENCHMARK_REPORT.md) records 100% CPU/MPS output agreement on 111,104 Salinas pixels, preservation of 100 NoData pixels and successful classification of 444,416 pixels in a dense synthetic 173 MB raster. These are reported branch-specific results, not newly verified GPU timings on the integrated revision. Fully dense multi-GB engineering verification has now been run; full dense multi-GB trained checkpoint inference and a final MPS/CUDA rerun are still needed.
 
 The included `test_40_images.py` runner expects the extracted `api_test_dataset_40/ground_truth.csv` and images in the repository root. Start the backend, then run `python test_40_images.py` from the backend directory. Results are written to the local ignored dataset folder. No new independent RGB accuracy result is claimed by integrating the runner.
 
@@ -143,3 +143,7 @@ backend/
 ```
 
 For the full integration evidence and remaining limitations, see [Final integration report](../../docs/FINAL_INTEGRATION_REPORT.md).
+
+## Additional performance and independent spatial evaluation
+
+See [independent validation and performance](../../docs/INDEPENDENT_VALIDATION_AND_PERFORMANCE.md) for dense engineering benchmark, API throttling/Server-Timing, real Salinas blocked-split results, reproducible evaluation commands, and remaining gaps. See [disease dataset preparation](../../docs/HYPERSPECTRAL_DISEASE_DATASET_PREPARATION.md) for vetted datasets and train-only preprocessing.

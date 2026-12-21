@@ -50,6 +50,8 @@ class TestRasterPredictionAPI(unittest.TestCase):
             response = self.request_with_job(content, query="?tile_size=3&batch_size=4")
         self.assertEqual(response.status_code, 200, response.text[:200])
         self.assertEqual(response.headers["content-type"], "image/tiff")
+        self.assertIn("copy;dur=", response.headers["server-timing"])
+        self.assertIn("inference;dur=", response.headers["server-timing"])
         self.assertIn("input_prediction.tif", response.headers["content-disposition"])
         with MemoryFile(response.content) as mem, mem.open() as src:
             output = src.read(1)
@@ -82,6 +84,17 @@ class TestRasterPredictionAPI(unittest.TestCase):
                 self.assertEqual(src.count, 204)
                 self.assertEqual(src.shape, (4, 4))
                 self.assertEqual(src.crs.to_epsg(), 4326)
+
+    def test_busy_job_rejects_without_second_copy(self):
+        self.assertTrue(main._raster_job_slot.acquire(blocking=False))
+        try:
+            with patch.object(main, "_copy_raster_upload") as copy:
+                response = self.client.post("/predict-raster", files={"file": ("busy.tif", b"test")})
+            self.assertEqual(response.status_code, 503)
+            self.assertEqual(response.headers["retry-after"], "10")
+            copy.assert_not_called()
+        finally:
+            main._raster_job_slot.release()
 
     def test_empty_upload(self):
         self.assertEqual(self.request_with_job(b"").status_code, 400)
