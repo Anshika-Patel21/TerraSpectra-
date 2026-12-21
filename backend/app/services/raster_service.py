@@ -37,7 +37,11 @@ def inspect_raster(file_path: str):
                 "transform": list(src.transform)[:6],
 
                 "data_types": list(src.dtypes),
-                "no_data_value": src.nodata
+                # JSON cannot represent NaN or infinity as numeric values.
+                "no_data_value": (src.nodata if src.nodata is None or np.isfinite(src.nodata)
+                                  else None),
+                "no_data_special": (str(src.nodata) if src.nodata is not None
+                                    and not np.isfinite(src.nodata) else None)
             }
 
             # Bounded-resolution spectral sampling

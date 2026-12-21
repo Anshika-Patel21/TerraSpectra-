@@ -151,7 +151,7 @@ Invalid geographic metadata does not prevent otherwise valid raster inspection.
 - Historical records use inspection timestamps rather than satellite acquisition timestamps.
 - Historical storage is browser-local and limited to 20 records.
 - Raster uploads have a 50 MiB frontend limit.
-- Multi-GB raster processing and GPU performance require further validation.
+- Local sparse-valid multi-GB raster inference was verified in the later backend engineering revision below. Dense multi-GB throughput, actual multi-GB HTTP uploads and GPU performance remain unverified.
 - Satellite imagery availability and production licensing require verification.
 - Frontend bundle-size and Rasterio deprecation warnings remain non-blocking.
 - Fresh-environment installation has not been independently verified.
@@ -275,3 +275,22 @@ Anshika’s personal-branch improvements extend the integrated prototype with:
 | Invalid PCA file and paired historical profiles | Passed in browser fixture test |
 
 The PCA test used the actual route and service without loading unrelated model adapters. The isolated environment used its installed scientific packages, not a fresh installation of the complete pinned backend environment. No real Salinas PCA run, live DEM provider coverage test or new prediction-accuracy evaluation was performed. The historical comparison is not evidence of dated disease progression. See the [frontend live acceptance checklist](../frontend/README.md#live-acceptance-checklist).
+
+## Windowed Backend Raster Engineering — December 21, 2026 (IST)
+
+Anshika extended the existing full-raster hybrid API, preserving Alphia's trained checkpoint and crop/land-cover classification contract. The original full-cube path was replaced with global valid-only streaming normalization, overlapping spatial context, bounded patch batches, directly stitched georeferenced output and NoData handling. TIFF upload copies are chunked, raw extraction and stitching are windowed, and failure cleanup and input validation are covered by regression tests.
+
+| Verification | Observed result |
+|---|---|
+| Complete backend suite, real-checkpoint test enabled | 43/43 passed |
+| Previous full-cube vs tiled trained-model API classification | All 77 synthetic fixture class IDs matched |
+| Pipeline benchmark source | Synthetic 1700 × 1700 × 204 uncompressed BigTIFF |
+| Input on disk | 2.269 GiB |
+| Valid pixels classified | 64 / 64 |
+| NoData pixels preserved | 2,889,936 |
+| CRS, affine transform, dimensions | Preserved |
+| CPU run, tile 64, batch 8 | 19.84 s including model load |
+| Peak process resident memory (Linux) | 1123.64 MiB |
+| Installed dependency compatibility | pip check passed |
+
+The large fixture was mostly NoData and generated temporarily; it was not a dense satellite scene. This demonstrates bounded-window large-file service processing and real model execution, not production-scale dense inference, multi-GB HTTP upload, agricultural accuracy or forecasting. CUDA was unavailable. The benchmark script supports a future CUDA run with `--device cuda`. NoData neighbor mean filling is an explicit engineering choice; its scientific validity needs external evaluation. The browser's 50 MiB upload and 262,144-pixel classification limits remain in place; TIFF API upload copying has an 8 GiB cap. The code and reproduction instructions are in the backend documentation.

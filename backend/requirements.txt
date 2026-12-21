@@ -28,3 +28,6 @@ scipy==1.15.3
 transformers==4.51.3
 safetensors==0.5.3
 scikit-learn==1.7.2
+
+# FastAPI integration tests
+httpx==0.28.1

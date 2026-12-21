@@ -29,7 +29,7 @@ The current integrated prototype combines RGB grapevine disease classification, 
 - Sampled spectral band statistics.
 - PCA dimensionality reduction with explained-variance summaries for MATLAB cubes.
 - Raster tiling and stitching functionality.
-- Full-raster hybrid crop classification returning a georeferenced class-ID TIFF.
+- Two-pass, windowed full-raster hybrid crop classification returning a georeferenced class-ID TIFF with NoData awareness and direct-to-disk stitching.
 
 ### Frontend and GIS
 - Interactive React dashboard with six navigation sections.
@@ -158,6 +158,7 @@ The backend also supports the local frontend development origin on port 5174.
 | POST | /predict | RGB crop disease classification |
 | POST | /inspect-raster | GeoTIFF metadata and spectral statistics |
 | POST | /tile-raster | Raster tile extraction (ZIP) |
+| POST | /predict-raster?tile_size=64&batch_size=32 | Windowed hybrid crop/land-cover classification (single-band GeoTIFF) |
 | POST | /predict-hyperspectral?row=15&col=15 | Standalone Salinas pixel classification |
 | POST | /predict-hyperspectral-hybrid?row=15&col=15 | Hybrid pixel classification; checkpoint required |
 | POST | /reduce-hyperspectral-pca?n_components=30 | PCA reduction and explained-variance summaries for a MATLAB cube |
@@ -168,7 +169,7 @@ All prediction and raster upload routes use multipart form field `file`. The hyp
 
 | Test | Result |
 |---|---|
-| Backend unit tests | 19/19 passed |
+| Backend regression and API tests (including trained-checkpoint parity) | 43/43 passed |
 | System acceptance tests | 10/10 passed |
 | Raster validation tests | 5/5 passed |
 | Satellite basemap regression tests | 5/5 passed |
@@ -217,9 +218,13 @@ The RGB API test subset is not an independent external validation dataset. The s
 - Historical records represent inspection dates rather than satellite acquisition dates.
 - Historical records are stored locally in the browser; comparison of band indices is exploratory and requires compatible calibration and wavelengths.
 - Raster uploads currently have a 50 MiB frontend limit; full-raster interactive classification additionally limits inputs to 262,144 pixels. The classification overlay requires a north-up EPSG:4326 raster.
-- Multi-GB raster processing and GPU inference performance require further validation.
+- A 2.269 GiB synthetic raster with 64 valid pixels was processed on CPU using bounded windows. Dense multi-GB inference throughput, multi-GB HTTP uploads, GPU performance and external validation remain unverified. The TIFF API copy limit is 8 GiB; frontend limits remain unchanged.
 - Satellite imagery and terrain availability depend on external services; production licensing and live geographic coverage require verification.
 - Fresh-environment dependency installation requires independent verification.
+
+## Windowed raster processing verification
+
+A 1700 × 1700 × 204 synthetic uncompressed BigTIFF (2.269 GiB on disk) with 64 valid pixels was processed using 64-pixel tiles and batch size 8, on CPU, in 19.84 s including model initialization. Peak process RSS was 1123.64 MiB. All 64 valid pixels were classified; 2,889,936 NoData pixels remained unclassified. Dimensions, CRS and transform matched. This sparse-valid fixture demonstrates windowed service I/O and real-checkpoint inference, not dense-raster performance or model accuracy. See [backend documentation](backend/docs/BACKEND_DOCUMENTATION.md#memory-efficient-raster-inference) for reproduction and limitations.
 
 ## Documentation
 

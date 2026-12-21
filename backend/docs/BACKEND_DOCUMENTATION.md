@@ -2,7 +2,7 @@
 
 ## Overview
 
-TerraSpectra's FastAPI backend provides RGB grapevine disease classification, 204-band hyperspectral crop and land-cover classification, and geospatial raster services. Backend and hyperspectral development: Alphia. RGB model development: Nainesh. Frontend integration and validation: Anshika Patel.
+TerraSpectra's FastAPI backend provides RGB grapevine disease classification, 204-band hyperspectral crop and land-cover classification, and geospatial raster services. Backend and hyperspectral development: Alphia. RGB model development: Nainesh. Frontend integration, validation and windowed backend raster engineering: Anshika Patel.
 
 ## Technology Stack
 
@@ -24,6 +24,7 @@ TerraSpectra's FastAPI backend provides RGB grapevine disease classification, 20
 | POST /predict | JPG, JPEG or PNG | RGB disease class, confidence, per-class probabilities |
 | POST /inspect-raster | Raster upload | Metadata and sampled spectral statistics |
 | POST /tile-raster | TIFF/GeoTIFF, optional tile_size query (1–2048; default 256) | ZIP of georeferenced tiles |
+| POST /predict-raster | 204-band TIFF/GeoTIFF; tile_size 1–128 (default 64), batch_size 1–256 (default 32) | Georeferenced uint8 class-ID TIFF, NoData 0 |
 | POST /predict-hyperspectral | MATLAB .mat, required row and col queries | Standalone Salinas crop/land-cover classification |
 | POST /predict-hyperspectral-hybrid | Same as standalone | Hybrid classification; HTTP 503 if the checkpoint is missing |
 
@@ -65,7 +66,7 @@ Run the backend tests with:
 .\venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-The existing suite passed 19/19 tests. It covers earlier model-adapter, raster inspection and tiling behavior; it is not a hybrid accuracy evaluation.
+The expanded suite passed 43/43 tests (including the opt-in real-checkpoint comparison) in the Linux CPU environment with Python 3.12, PyTorch 2.16.0+cpu and Rasterio 1.4.4. This covers regression, tiled patch equivalence, NoData/masks, input validation, upload chunking, HTTP responses/cleanup and trained-model parity; it is not a model accuracy evaluation. To include the trained-checkpoint test in PowerShell, set `$env:TERRASPECTRA_REAL_MODEL_TEST = "1"` before running the suite. On Linux, use `TERRASPECTRA_REAL_MODEL_TEST=1 python -m unittest discover -s tests -v`.
 
 Standalone hyperspectral smoke test using a compatible local MATLAB cube:
 
@@ -83,6 +84,28 @@ Expected result for the original Salinas cube: HTTP 200, class ID 8 (`Grapes Unt
 
 Dataset files: [Salinas_corrected.mat](https://zenodo.org/records/15771735/files/Salinas_corrected.mat?download=1) and [Salinas_gt.mat](https://zenodo.org/records/15771735/files/Salinas_gt.mat?download=1).
 
+## Memory-efficient raster inference
+
+- TIFF uploads for inspection, extraction and prediction are copied from FastAPI's spooled multipart file in 1 MiB chunks. The copy-stage limit is 8 GiB (HTTP 413); this is not a reverse-proxy ingress or disk quota. TIFF routes run in the worker threadpool. Temporary inference files are removed after a response completes or on processing failure.
+- The prediction service uses two bounded passes: numerically stable scene-wide per-band mean and standard deviation across finite, GDAL-unmasked pixels, then normalization and classification of each tile. A four-pixel halo preserves the trained 9 × 9 patch context across internal tile borders. Reflection is applied only at the outer scene boundary. Minimum dimensions are 5 × 5.
+- A center pixel is classified only if all 204 band values are valid and finite. Invalid neighbors are mean-filled (zero after normalization), a defined engineering policy whose agricultural accuracy is not independently validated. NoData receives class ID 0; classes 1–16 correspond to Salinas crop/land-cover categories. Entirely invalid scenes return a zero classification without loading the model.
+- Bounded patch batches run on the selected PyTorch device with a reused, lazily loaded checkpoint; raster prediction jobs are serialized per process. Output tiles are written directly to an atomic output GeoTIFF, preserving CRS, affine transform and dimensions. Raw extraction copies subwindows of approximately 32 MiB or smaller (depending on band count), preserves dataset masks in tiled TIFF files, and raw stitching uses Rasterio's disk-backed merge with a 32 MB output-chunk target.
+- The service's GDAL cache is capped at 64 MiB. Actual process memory also includes GDAL block decoding, model weights, activation buffers and upload parser resources; it is not a fixed whole-process memory guarantee. Concurrent workers, source storage blocks and batch size affect memory. Standalone raw merges retain Rasterio's normal overlap and NoData semantics.
+
+Example (from backend, with a running API):
+
+```powershell
+curl.exe -X POST "http://127.0.0.1:8000/predict-raster?tile_size=64&batch_size=8" -F "file=@C:/path/to/cube.tif" -o crop_prediction.tif
+```
+
+For a reproducible large-file CPU benchmark (requires approximately 2.3 GiB temporary disk space; automatically removed when the script exits normally):
+
+```powershell
+python benchmark_raster_prediction.py --size 1700 --device cpu
+```
+
+Observed result: 1700 × 1700 × 204, uncompressed 2.269 GiB on disk, 64 valid and 2,889,936 NoData pixels; all valid pixels classified with the trained hybrid, same dimensions/CRS/affine. Default tile size 64, batch size 8, CPU, 19.84 seconds including model loading, peak process RSS 1123.64 MiB (Linux). The input file was synthetic and mostly NoData. The benchmark measures local service I/O and sparse-valid inference, not dense multi-GB throughput, network upload or disease accuracy. A CUDA-capable machine can rerun with `--device cuda`; no GPU was available for the recorded test. The existing browser upload and pixel limits are unchanged.
+
 ## Project Structure
 
 ```text
@@ -95,6 +118,7 @@ backend/
       hyperspectral_hybrid_adapter.py
       raster_service.py
       raster_tiling_service.py
+      raster_prediction_service.py
   models/
     hyperspectral_3dcnn.py
     hyperspectral_hybrid.py
@@ -104,6 +128,7 @@ backend/
   hybrid_salinas_metrics.json
   tests/
   train_hybrid_salinas.py
+  benchmark_raster_prediction.py
   requirements.txt
   docs/
     BACKEND_DOCUMENTATION.md

@@ -6,7 +6,9 @@ import numpy as np  # type: ignore[import-not-found]
 from scipy.io import loadmat
 
 from app.services.hyperspectral_pca import HyperspectralPCA
-from app.services.raster_prediction_service import predict_raster
+from app.services.raster_prediction_service import (
+    predict_raster, DEFAULT_TILE_SIZE, MAX_TILE_SIZE
+)
 from pathlib import Path
 
 from fastapi import FastAPI, UploadFile, File, HTTPException, Query
@@ -50,6 +52,24 @@ model_adapter = RGB3DCNNModelAdapter()
 hyperspectral_adapter = Hyperspectral3DCNNAdapter()
 
 hybrid_adapter = HyperspectralHybridAdapter()
+
+
+# FastAPI spools multipart uploads; copy to the inference directory in chunks
+# instead of materializing a second full upload in Python memory.
+RASTER_UPLOAD_CHUNK_BYTES = 1024 * 1024
+MAX_RASTER_UPLOAD_BYTES = 8 * 1024**3
+
+
+def _copy_raster_upload(source, destination):
+    total = 0
+    with destination.open("wb") as output:
+        while chunk := source.read(RASTER_UPLOAD_CHUNK_BYTES):
+            total += len(chunk)
+            if total > MAX_RASTER_UPLOAD_BYTES:
+                raise HTTPException(status_code=413, detail="Raster exceeds the 8 GiB API limit.")
+            output.write(chunk)
+    if not total:
+        raise HTTPException(status_code=400, detail="Empty raster uploaded")
 
 
 # ==========================================================
@@ -138,46 +158,24 @@ async def predict(file: UploadFile = File(...)):
 # ==========================================================
 
 @app.post("/inspect-raster")
-async def inspect_raster_endpoint(file: UploadFile = File(...)):
-
-    contents = await file.read()
-
-    if not contents:
-        raise HTTPException(
-            status_code=400,
-            detail="Empty file uploaded"
-        )
-
-    suffix = Path(file.filename or "upload.tif").suffix or ".tif"
-
-    temp_path = None
-
+def inspect_raster_endpoint(file: UploadFile = File(...)):
     try:
-        with tempfile.NamedTemporaryFile(
-            delete=False,
-            suffix=suffix
-        ) as temp:
-
-            temp.write(contents)
-            temp_path = temp.name
-
-        metadata = inspect_raster(temp_path)
-
-        return {
-            "message": "Raster inspection successful",
-            "filename": file.filename,
-            "metadata": metadata
-        }
-
+        suffix = Path(file.filename or "upload.tif").suffix.lower() or ".tif"
+        if suffix not in [".tif", ".tiff"]:
+            raise HTTPException(status_code=400, detail="Only TIFF and GeoTIFF files are supported")
+        with tempfile.TemporaryDirectory(prefix="terraspectra_inspection_") as directory:
+            path = Path(directory) / ("input" + suffix)
+            _copy_raster_upload(file.file, path)
+            metadata = inspect_raster(str(path))
+            return {
+                "message": "Raster inspection successful",
+                "filename": file.filename,
+                "metadata": metadata,
+            }
     except (ValueError, OSError) as e:
-        raise HTTPException(
-            status_code=400,
-            detail=str(e)
-        )
-
+        raise HTTPException(status_code=400, detail=str(e)) from e
     finally:
-        if temp_path and os.path.exists(temp_path):
-            os.remove(temp_path)
+        file.file.close()
 
 
 # ==========================================================
@@ -185,87 +183,49 @@ async def inspect_raster_endpoint(file: UploadFile = File(...)):
 # ==========================================================
 
 @app.post("/tile-raster")
-async def tile_raster_endpoint(
+def tile_raster_endpoint(
     file: UploadFile = File(...),
     tile_size: int = Query(256, gt=0, le=2048)
 ):
-
-    if not file.filename:
-        raise HTTPException(
-            status_code=400,
-            detail="Filename is required"
-        )
-
-    suffix = Path(file.filename).suffix.lower()
-
-    if suffix not in [".tif", ".tiff"]:
-        raise HTTPException(
-            status_code=400,
-            detail="Only TIFF and GeoTIFF files are supported"
-        )
-
-    contents = await file.read()
-
-    if not contents:
-        raise HTTPException(
-            status_code=400,
-            detail="Empty raster uploaded"
-        )
-
-    temp_dir = tempfile.mkdtemp(
-        prefix="terraspectra_tiles_"
-    )
-
+    temp_dir = None
+    response_ready = False
     try:
+        if not file.filename:
+            raise HTTPException(status_code=400, detail="Filename is required")
+        suffix = Path(file.filename).suffix.lower()
+        if suffix not in [".tif", ".tiff"]:
+            raise HTTPException(status_code=400, detail="Only TIFF and GeoTIFF files are supported")
+        temp_dir = tempfile.mkdtemp(prefix="terraspectra_tiles_")
         input_path = Path(temp_dir) / f"input{suffix}"
-
         output_dir = Path(temp_dir) / "tiles"
-
-        input_path.write_bytes(contents)
+        _copy_raster_upload(file.file, input_path)
 
         tile_paths = tile_raster(
             input_path=str(input_path),
             output_dir=str(output_dir),
-            tile_size=tile_size
+            tile_size=tile_size,
         )
-
         zip_path = Path(temp_dir) / "raster_tiles.zip"
-
-        with zipfile.ZipFile(
-            zip_path,
-            "w",
-            zipfile.ZIP_DEFLATED
-        ) as zip_file:
-
+        with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED, allowZip64=True) as archive:
             for tile_path in tile_paths:
+                archive.write(tile_path, arcname=Path(tile_path).name)
 
-                zip_file.write(
-                    tile_path,
-                    arcname=Path(tile_path).name
-                )
-
-        return FileResponse(
+        response = FileResponse(
             path=zip_path,
             media_type="application/zip",
             filename=f"{Path(file.filename).stem}_tiles.zip",
-            background=BackgroundTask(
-                shutil.rmtree,
-                temp_dir,
-                ignore_errors=True
-            )
+            background=BackgroundTask(shutil.rmtree, temp_dir, ignore_errors=True),
         )
-
-    except (ValueError, FileNotFoundError, OSError) as e:
-
-        shutil.rmtree(
-            temp_dir,
-            ignore_errors=True
-        )
-
-        raise HTTPException(
-            status_code=400,
-            detail=str(e)
-        )
+        response_ready = True
+        return response
+    except (ValueError, OSError) as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    finally:
+        try:
+            file.file.close()
+        finally:
+            if temp_dir and not response_ready:
+                shutil.rmtree(temp_dir, ignore_errors=True)
 
 
 # ==========================================================
@@ -480,64 +440,49 @@ async def reduce_hyperspectral_pca(
 # ==========================================================
 
 @app.post("/predict-raster")
-async def predict_raster_endpoint(
+def predict_raster_endpoint(
     file: UploadFile = File(...),
-    batch_size: int = Query(32, gt=0, le=256)
+    batch_size: int = Query(32, gt=0, le=256),
+    tile_size: int = Query(DEFAULT_TILE_SIZE, gt=0, le=MAX_TILE_SIZE)
 ):
-
-    if not file.filename:
-        raise HTTPException(
-            status_code=400,
-            detail="Filename is required"
-        )
-
-    suffix = Path(file.filename).suffix.lower()
-
-    if suffix not in [".tif", ".tiff"]:
-        raise HTTPException(
-            status_code=400,
-            detail="Only TIFF and GeoTIFF files are supported"
-        )
-
-    contents = await file.read()
-
-    if not contents:
-        raise HTTPException(
-            status_code=400,
-            detail="Empty raster uploaded"
-        )
-
-    temp_dir = tempfile.mkdtemp(
-        prefix="terraspectra_prediction_"
-    )
-
+    # A synchronous route runs in FastAPI's worker threadpool, leaving
+    # unrelated async endpoints responsive during CPU/GPU inference.
+    temp_dir = None
+    response_ready = False
     try:
+        if not file.filename:
+            raise HTTPException(status_code=400, detail="Filename is required")
+        suffix = Path(file.filename).suffix.lower()
+        if suffix not in [".tif", ".tiff"]:
+            raise HTTPException(status_code=400, detail="Only TIFF and GeoTIFF files are supported")
+
+        temp_dir = tempfile.mkdtemp(prefix="terraspectra_prediction_")
         input_path = Path(temp_dir) / f"input{suffix}"
         output_path = Path(temp_dir) / "prediction.tif"
-
-        input_path.write_bytes(contents)
+        _copy_raster_upload(file.file, input_path)
 
         predict_raster(
             input_path=str(input_path),
             output_path=str(output_path),
-            batch_size=batch_size
+            batch_size=batch_size,
+            tile_size=tile_size,
+            adapter=hybrid_adapter,
         )
-
-        return FileResponse(
+        response = FileResponse(
             path=output_path,
             media_type="image/tiff",
             filename=f"{Path(file.filename).stem}_prediction.tif",
-            background=BackgroundTask(
-                shutil.rmtree,
-                temp_dir,
-                ignore_errors=True
-            )
+            background=BackgroundTask(shutil.rmtree, temp_dir, ignore_errors=True),
         )
-
-    except (ValueError, FileNotFoundError, OSError) as e:
-        shutil.rmtree(temp_dir, ignore_errors=True)
-
-        raise HTTPException(
-            status_code=400,
-            detail=str(e)
-        )
+        response_ready = True
+        return response
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=503, detail=str(e)) from e
+    except (ValueError, OSError) as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    finally:
+        try:
+            file.file.close()
+        finally:
+            if temp_dir and not response_ready:
+                shutil.rmtree(temp_dir, ignore_errors=True)
