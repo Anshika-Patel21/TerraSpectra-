@@ -1,6 +1,8 @@
 import { canViewRaster } from '../utils/rasterValidation'
 import { getMapPerspective, getPerspectiveCameraOptions } from '../utils/mapPerspective'
 import { applyTerrain, removeTerrain, terrainFeatures, TERRAIN_FILL, TERRAIN_SOURCE } from '../utils/mapTerrain'
+import { applyClassificationLayer, removeClassificationLayer, classificationAt, downloadClassification } from '../utils/rasterClassification'
+import { ClassificationLegend } from './RasterClassificationResult'
 
 import './HeatmapMap.css'
 
@@ -60,6 +62,7 @@ function HeatmapMap({
   mapMode = 'risk',
   onMapModeChange,
   uploadedRaster,
+  classifiedRaster,
 }) {
   const mapContainer = useRef(null)
   const mapRef = useRef(null)
@@ -125,6 +128,36 @@ function HeatmapMap({
   useEffect(() => {
     if (!mapReady || !styleReady || !overlayRef.current || !mapRef.current) return
     const map = mapRef.current
+    removeClassificationLayer(map)
+
+    if (mapMode === 'classification' && classifiedRaster?.bounds) {
+      overlayRef.current.setProps({ layers: [], onHover: null, onClick: null })
+      if (terrainEnabled) {
+        try {
+          applyTerrain(map, { type: 'FeatureCollection', features: [] },
+            import.meta.env.VITE_TERRAIN_TILE_URL || undefined)
+        } catch {
+          queueMicrotask(() => {
+            if (mapRef.current === map) {
+              setTerrainError('Terrain could not be initialized. Showing the flat map instead.')
+              setTerrainEnabled(false)
+            }
+          })
+        }
+      } else removeTerrain(map)
+      applyClassificationLayer(map, classifiedRaster)
+      const hover = event => {
+        const pixel = classificationAt(classifiedRaster, event.lngLat.lng, event.lngLat.lat)
+        setHoveredPixel(pixel ? { ...pixel, mode: 'classification', x: event.point.x, y: event.point.y } : null)
+      }
+      const leave = () => setHoveredPixel(null)
+      map.on('mousemove', hover)
+      map.on('mouseout', leave)
+      return () => {
+        map.off('mousemove', hover)
+        map.off('mouseout', leave)
+      }
+    }
 
     const visiblePixels = heatmapData.filter((pixel) => {
       return riskFilter === 'All' || pixel.risk === riskFilter
@@ -268,12 +301,16 @@ function HeatmapMap({
         selectRiskZone(info.object.zoneId)
       },
     })
-  }, [mapReady, styleReady, terrainEnabled, riskFilter, onZoneSelect, mapMode, uploadedRaster])
+  }, [mapReady, styleReady, terrainEnabled, riskFilter, onZoneSelect, mapMode, uploadedRaster, classifiedRaster])
 
   useEffect(() => {
     if (!mapReady || !mapRef.current) return
 
-    if (mapMode === 'uploaded') {
+    if (mapMode === 'classification' && classifiedRaster?.bounds) {
+      const b = classifiedRaster.bounds
+      mapRef.current.fitBounds([[b.left, b.bottom], [b.right, b.top]],
+        { padding: 50, duration: 800, maxZoom: 18, pitch: mapRef.current.getPitch(), bearing: mapRef.current.getBearing() })
+    } else if (mapMode === 'uploaded') {
       const b = uploadedRaster?.bounds
       if (canViewRaster(uploadedRaster)) {
         mapRef.current.fitBounds(
@@ -293,7 +330,7 @@ function HeatmapMap({
         duration: 800,
       })
     }
-  }, [mapReady, mapMode, uploadedRaster])
+  }, [mapReady, mapMode, uploadedRaster, classifiedRaster])
 
   const bounds = uploadedRaster?.bounds
   const radians = Math.PI / 180
@@ -346,7 +383,7 @@ function HeatmapMap({
       <div className="heatmap-heading">
         <div>
           <h3>
-            {mapMode === 'uploaded'
+            {mapMode === 'classification' ? 'Crop Classification Map' : mapMode === 'uploaded'
               ? 'Uploaded Raster Coverage'
               : mapMode === 'raster'
               ? 'Geospatial Raster Validation'
@@ -354,7 +391,7 @@ function HeatmapMap({
           </h3>
 
           <p>
-            {mapMode === 'uploaded'
+            {mapMode === 'classification' ? 'Predicted Salinas crop and land-cover classes — not disease risk' : mapMode === 'uploaded'
               ? 'Uploaded raster boundary - metadata only'
               : mapMode === 'raster'
               ? `${rasterTiles.features.length} extracted GeoTIFF tile boundaries — EPSG:4326`
@@ -389,6 +426,12 @@ function HeatmapMap({
             onClick={() => handleModeChange('uploaded')}
           >
             Uploaded Raster
+          </button>
+          <button type="button" className="heatmap-mode-button"
+            aria-pressed={mapMode === 'classification'}
+            disabled={!classifiedRaster?.bounds}
+            onClick={() => handleModeChange('classification')}>
+            Crop Classification
           </button>
         </div>
       </div>
@@ -467,7 +510,12 @@ function HeatmapMap({
               top: hoveredPixel.y + 12,
             }}
           >
-            {mapMode !== 'risk' ? (
+            {mapMode === 'classification' ? (
+              <>
+                <strong>{hoveredPixel.name}</strong>
+                <span>Class: {hoveredPixel.id} · Row {hoveredPixel.row}, Column {hoveredPixel.column}</span>
+              </>
+            ) : mapMode !== 'risk' ? (
               <>
                 <strong>{hoveredPixel.properties?.id}</strong>
                 <span>
@@ -489,7 +537,16 @@ function HeatmapMap({
         )}
       </div>
 
-      <div className="heatmap-legend">
+      {mapMode === 'classification' && classifiedRaster ? (
+        <section className="classification-map-legend" aria-label="Crop classification map legend">
+          <p>{classifiedRaster.filename} · {classifiedRaster.classified.toLocaleString()} classified pixels</p>
+          <ClassificationLegend result={classifiedRaster} />
+          <div className="crop-class-actions">
+            <button type="button" onClick={() => downloadClassification(classifiedRaster)}>Download classification GeoTIFF</button>
+          </div>
+          <p className="terrain-note">Model-predicted classes, not validated crop health or disease forecasts.</p>
+        </section>
+      ) : <div className="heatmap-legend">
         {mapMode !== 'risk' ? (
           <>
             <span>
@@ -513,7 +570,7 @@ function HeatmapMap({
             <span><i className="legend-high" /> High Risk</span>
           </>
         )}
-      </div>
+      </div>}
     </div>
   )
 }

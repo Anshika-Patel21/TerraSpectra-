@@ -38,6 +38,7 @@ useEffect(() => {
   const [activeTab, setActiveTab] = useState('Overview')
   const [mapMode, setMapMode] = useState('risk')
   const [uploadedRaster, setUploadedRaster] = useState(null)
+  const [classifiedRaster, setClassifiedRaster] = useState(null)
 
   const [rasterHistory, setRasterHistory] = useState(() => {
     try {
@@ -143,11 +144,11 @@ useEffect(() => {
           <section className="map-section">
             <div className="section-heading">
               <div>
-                <h2>{mapMode === 'uploaded' ? 'Uploaded Raster Overview' : mapMode === 'raster' ? 'Raster Validation Overview' : 'Geospatial Risk Overview'}</h2>
-                <p>{mapMode === 'uploaded' ? 'Uploaded raster boundary visualization' : mapMode === 'raster' ? 'Geospatial tile boundary validation' : 'Sample crop risk visualization'}</p>
+                <h2>{mapMode === 'classification' ? 'Crop Classification Overview' : mapMode === 'uploaded' ? 'Uploaded Raster Overview' : mapMode === 'raster' ? 'Raster Validation Overview' : 'Geospatial Risk Overview'}</h2>
+                <p>{mapMode === 'classification' ? 'Model-predicted crop and land-cover categories' : mapMode === 'uploaded' ? 'Uploaded raster boundary visualization' : mapMode === 'raster' ? 'Geospatial tile boundary validation' : 'Sample crop risk visualization'}</p>
               </div>
 
-              <span className="demo-label">{mapMode === 'uploaded' ? 'UPLOADED DATA' : mapMode === 'raster' ? 'VALIDATION' : 'DEMO DATA'}</span>
+              <span className="demo-label">{mapMode === 'classification' ? 'MODEL CLASSIFICATION' : mapMode === 'uploaded' ? 'UPLOADED DATA' : mapMode === 'raster' ? 'VALIDATION' : 'DEMO DATA'}</span>
             </div>
 
             {mapMode === 'risk' && (
@@ -173,6 +174,7 @@ useEffect(() => {
               mapMode={mapMode}
               onMapModeChange={setMapMode}
               uploadedRaster={uploadedRaster}
+              classifiedRaster={classifiedRaster}
             />
             </Suspense>
           </section>
@@ -195,10 +197,10 @@ useEffect(() => {
   <>
     <div className="page-heading">
       <div>
-        <h1>{mapMode === 'uploaded' ? 'Uploaded Raster Coverage' : mapMode === 'raster' ? 'Raster Tile Validation' : 'Geospatial Risk Map'}</h1>
-        <p>{mapMode === 'uploaded' ? 'Explore uploaded raster boundaries and coverage' : mapMode === 'raster' ? 'Inspect geospatial tile alignment and boundaries' : 'Explore sample crop risk across farm zones'}</p>
+        <h1>{mapMode === 'classification' ? 'Geospatial Crop Classification' : mapMode === 'uploaded' ? 'Uploaded Raster Coverage' : mapMode === 'raster' ? 'Raster Tile Validation' : 'Geospatial Risk Map'}</h1>
+        <p>{mapMode === 'classification' ? 'Explore predicted Salinas crop classes at their raster locations' : mapMode === 'uploaded' ? 'Explore uploaded raster boundaries and coverage' : mapMode === 'raster' ? 'Inspect geospatial tile alignment and boundaries' : 'Explore sample crop risk across farm zones'}</p>
       </div>
-      <span className="demo-label">{mapMode === 'uploaded' ? 'UPLOADED DATA' : mapMode === 'raster' ? 'VALIDATION' : 'DEMO DATA'}</span>
+      <span className="demo-label">{mapMode === 'classification' ? 'MODEL CLASSIFICATION' : mapMode === 'uploaded' ? 'UPLOADED DATA' : mapMode === 'raster' ? 'VALIDATION' : 'DEMO DATA'}</span>
     </div>
 
     {mapMode === 'risk' && (
@@ -223,6 +225,7 @@ useEffect(() => {
               mapMode={mapMode}
               onMapModeChange={setMapMode}
               uploadedRaster={uploadedRaster}
+              classifiedRaster={classifiedRaster}
     />
     </Suspense>
 
@@ -263,6 +266,18 @@ useEffect(() => {
 <HyperspectralPrediction />
     <PcaAnalysis />
     <RasterUpload
+      onClassification={(result) => {
+        setClassifiedRaster(result)
+        if (result.mapError) {
+          setMapMode(previous => previous === 'classification' ? 'risk' : previous)
+        }
+      }}
+      onViewClassification={(result) => {
+        if (result.mapError) return
+        setClassifiedRaster(result)
+        setMapMode('classification')
+        setActiveTab('GIS Map')
+      }}
       onInspection={(record) => {
         setRasterHistory(previous => [...previous, record].slice(-20))
       }}
