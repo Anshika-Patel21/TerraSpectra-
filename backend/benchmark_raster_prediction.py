@@ -29,15 +29,15 @@ def main():
     parser.add_argument("--valid-size", type=int, default=8, help="Square valid patch width")
     parser.add_argument("--tile-size", type=int, default=64)
     parser.add_argument("--batch-size", type=int, default=8)
-    parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
+    parser.add_argument("--device", choices=("auto", "cpu", "mps", "cuda"), default="auto")
     args = parser.parse_args()
     if not 5 <= args.size <= 2048 or not 1 <= args.valid_size <= min(128, args.size):
         parser.error("size must be 5–2048 and valid-size 1–128, no larger than size")
     if args.device == "cuda" and not torch.cuda.is_available():
         parser.error("CUDA requested but unavailable")
-    adapter = HyperspectralHybridAdapter()
-    if args.device != "auto":
-        adapter.device = torch.device(args.device)
+    if args.device == "mps" and not torch.backends.mps.is_available():
+        parser.error("MPS requested but unavailable")
+    adapter = HyperspectralHybridAdapter(device=args.device)
     if adapter.device.type == "cuda":
         torch.cuda.reset_peak_memory_stats(adapter.device)
 
@@ -63,6 +63,8 @@ def main():
                                  tile_size=args.tile_size, adapter=adapter)
         if adapter.device.type == "cuda":
             torch.cuda.synchronize(adapter.device)
+        elif adapter.device.type == "mps":
+            torch.mps.synchronize()
         seconds = time.perf_counter() - started
         with rasterio.open(source) as src, rasterio.open(output) as dst:
             assert src.crs == dst.crs and src.transform == dst.transform
@@ -84,6 +86,9 @@ def main():
         if adapter.device.type == "cuda":
             report["peak_cuda_allocated_MiB"] = round(
                 torch.cuda.max_memory_allocated(adapter.device) / 1024**2, 2)
+        elif adapter.device.type == "mps":
+            report["mps_allocated_after_inference_MiB"] = round(
+                torch.mps.current_allocated_memory() / 1024**2, 2)
         try:
             import resource
             import sys

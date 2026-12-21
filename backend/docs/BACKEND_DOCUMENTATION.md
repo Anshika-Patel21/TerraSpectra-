@@ -66,7 +66,7 @@ Run the backend tests with:
 .\venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-The expanded suite passed 43/43 tests (including the opt-in real-checkpoint comparison) in the Linux CPU environment with Python 3.12, PyTorch 2.16.0+cpu and Rasterio 1.4.4. This covers regression, tiled patch equivalence, NoData/masks, input validation, upload chunking, HTTP responses/cleanup and trained-model parity; it is not a model accuracy evaluation. To include the trained-checkpoint test in PowerShell, set `$env:TERRASPECTRA_REAL_MODEL_TEST = "1"` before running the suite. On Linux, use `TERRASPECTRA_REAL_MODEL_TEST=1 python -m unittest discover -s tests -v`.
+The expanded suite passed 48/48 tests (including the opt-in real-checkpoint comparison) in the Linux CPU environment with Python 3.12, PyTorch 2.16.0+cpu and Rasterio 1.4.4. This covers regression, tiled patch equivalence, NoData/masks, input validation, upload chunking, HTTP responses/cleanup and trained-model parity; it is not a model accuracy evaluation. To include the trained-checkpoint test in PowerShell, set `$env:TERRASPECTRA_REAL_MODEL_TEST = "1"` before running the suite. On Linux, use `TERRASPECTRA_REAL_MODEL_TEST=1 python -m unittest discover -s tests -v`.
 
 Standalone hyperspectral smoke test using a compatible local MATLAB cube:
 
@@ -104,7 +104,15 @@ For a reproducible large-file CPU benchmark (requires approximately 2.3 GiB temp
 python benchmark_raster_prediction.py --size 1700 --device cpu
 ```
 
-Observed result: 1700 × 1700 × 204, uncompressed 2.269 GiB on disk, 64 valid and 2,889,936 NoData pixels; all valid pixels classified with the trained hybrid, same dimensions/CRS/affine. Default tile size 64, batch size 8, CPU, 19.84 seconds including model loading, peak process RSS 1123.64 MiB (Linux). The input file was synthetic and mostly NoData. The benchmark measures local service I/O and sparse-valid inference, not dense multi-GB throughput, network upload or disease accuracy. A CUDA-capable machine can rerun with `--device cuda`; no GPU was available for the recorded test. The existing browser upload and pixel limits are unchanged.
+Observed result: 1700 × 1700 × 204, uncompressed 2.269 GiB on disk, 64 valid and 2,889,936 NoData pixels; all valid pixels classified with the trained hybrid, same dimensions/CRS/affine. Default tile size 64, batch size 8, CPU, 19.84 seconds including model loading, peak process RSS 1123.64 MiB (Linux). The input file was synthetic and mostly NoData. The benchmark measures local service I/O and sparse-valid inference, not dense multi-GB throughput, network upload or disease accuracy. A CUDA-capable machine can rerun with `--device cuda`, or Apple Silicon with `PYTORCH_ENABLE_MPS_FALLBACK=1 python benchmark_raster_prediction.py --device mps`. No GPU was available for the recorded CPU test. The existing browser upload and pixel limits are unchanged.
+
+## Accelerator settings and additional benchmark evidence
+
+Hybrid inference accepts `TERRASPECTRA_DEVICE=auto|cpu|mps|cuda` before server startup. Auto prefers MPS, then CUDA, then CPU. Unavailable explicitly selected accelerators raise an error. On Apple Silicon, set `PYTORCH_ENABLE_MPS_FALLBACK=1` **before Python starts** for unsupported operations such as adaptive average pooling. This setting means CPU fallback may occur, not that all operations run on GPU. The benchmark CLI can explicitly select a device independently of the environment.
+
+Alphia's original [benchmark report](../BENCHMARK_REPORT.md) records 100% CPU/MPS output agreement on 111,104 Salinas pixels, preservation of 100 NoData pixels and successful classification of 444,416 pixels in a dense synthetic 173 MB raster. These are reported branch-specific results, not newly verified GPU timings on the integrated revision. A real dense multi-GB fixture and final MPS/CUDA rerun are still needed.
+
+The included `test_40_images.py` runner expects the extracted `api_test_dataset_40/ground_truth.csv` and images in the repository root. Start the backend, then run `python test_40_images.py` from the backend directory. Results are written to the local ignored dataset folder. No new independent RGB accuracy result is claimed by integrating the runner.
 
 ## Project Structure
 

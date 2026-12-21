@@ -1,3 +1,4 @@
+import os
 import numpy as np
 import torch
 import torch.nn.functional as F
@@ -45,13 +46,25 @@ def _compatible_state_dict(state_dict, target_keys):
 
 class HyperspectralHybridAdapter:
 
-    def __init__(self):
-
-        self.device = torch.device(
-            "mps" if torch.backends.mps.is_available()
-            else "cuda" if torch.cuda.is_available()
-            else "cpu"
-        )
+    def __init__(self, device=None):
+        # Explicit selection supports reproducible device comparisons. An
+        # unavailable requested accelerator must fail, not silently use CPU.
+        requested_device = (device if device is not None else
+                            os.getenv("TERRASPECTRA_DEVICE", "auto"))
+        requested_device = str(requested_device).strip().lower()
+        if requested_device == "auto":
+            requested_device = (
+                "mps" if torch.backends.mps.is_available()
+                else "cuda" if torch.cuda.is_available()
+                else "cpu"
+            )
+        if requested_device not in ("cpu", "mps", "cuda"):
+            raise ValueError("Invalid TERRASPECTRA_DEVICE; use auto, cpu, mps or cuda.")
+        if requested_device == "mps" and not torch.backends.mps.is_available():
+            raise RuntimeError("MPS is not available")
+        if requested_device == "cuda" and not torch.cuda.is_available():
+            raise RuntimeError("CUDA is not available")
+        self.device = torch.device(requested_device)
 
         backend_dir = Path(__file__).resolve().parents[2]
         project_dir = Path(__file__).resolve().parents[3]
@@ -254,7 +267,7 @@ class HyperspectralHybridAdapter:
         result["model"] = "Hybrid 3D-CNN + DeiT"
 
         return result
-    def predict_pixels(self, cube, coordinates, batch_size=32):
+    def predict_pixels(self, cube, coordinates, batch_size=32, normalization_stats=None):
 
         self.load_model()
 
@@ -277,8 +290,23 @@ class HyperspectralHybridAdapter:
             if not (0 <= row < height and 0 <= col < width):
                 raise ValueError(f"Invalid coordinate: {(row, col)}")
 
-        # Normalize the cube only once
-        normalized = self.normalize_cube(cube)
+        # Optional scene-wide normalization for callers supplying a cube
+        # window. Full-raster inference uses the bounded normalized-patch API.
+        if normalization_stats is None:
+            normalized = self.normalize_cube(cube)
+        else:
+            try:
+                mean, std = (np.asarray(v, dtype=np.float32) for v in normalization_stats)
+            except (TypeError, ValueError) as exc:
+                raise ValueError("Expected per-band mean and standard deviation.") from exc
+            if (mean.shape not in ((bands,), (1, 1, bands))
+                    or std.shape not in ((bands,), (1, 1, bands))
+                    or not np.isfinite(mean).all() or not np.isfinite(std).all()
+                    or (std < 0).any()):
+                raise ValueError("Invalid global per-band normalization statistics.")
+            normalized = ((cube - mean) / np.maximum(std, 1e-6)).astype(np.float32)
+            if not np.isfinite(normalized).all():
+                raise ValueError("Normalized cube contains invalid values.")
 
         cube_tensor = torch.from_numpy(
             np.ascontiguousarray(normalized)

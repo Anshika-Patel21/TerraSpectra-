@@ -151,7 +151,7 @@ Invalid geographic metadata does not prevent otherwise valid raster inspection.
 - Historical records use inspection timestamps rather than satellite acquisition timestamps.
 - Historical storage is browser-local and limited to 20 records.
 - Raster uploads have a 50 MiB frontend limit.
-- Local sparse-valid multi-GB raster inference was verified in the later backend engineering revision below. Dense multi-GB throughput, actual multi-GB HTTP uploads and GPU performance remain unverified.
+- Local sparse-valid multi-GB raster inference and reported MPS/173 MB synthetic stress-test results are documented below. Real dense multi-GB throughput, actual multi-GB HTTP uploads and accelerator performance on the integrated revision remain unverified.
 - Satellite imagery availability and production licensing require verification.
 - Frontend bundle-size and Rasterio deprecation warnings remain non-blocking.
 - Fresh-environment installation has not been independently verified.
@@ -294,3 +294,21 @@ Anshika extended the existing full-raster hybrid API, preserving Alphia's traine
 | Installed dependency compatibility | pip check passed |
 
 The large fixture was mostly NoData and generated temporarily; it was not a dense satellite scene. This demonstrates bounded-window large-file service processing and real model execution, not production-scale dense inference, multi-GB HTTP upload, agricultural accuracy or forecasting. CUDA was unavailable. The benchmark script supports a future CUDA run with `--device cuda`. NoData neighbor mean filling is an explicit engineering choice; its scientific validity needs external evaluation. The browser's 50 MiB upload and 262,144-pixel classification limits remain in place; TIFF API upload copying has an 8 GiB cap. The code and reproduction instructions are in the backend documentation.
+
+## Alphia benchmark and backend reconciliation — 22 December 2026 (IST)
+
+Alphia's five additional commits were integrated with the existing bounded-window, NoData-safe pipeline. The hybrid adapter supports explicit `TERRASPECTRA_DEVICE=auto|cpu|mps|cuda`, optional valid scene-wide normalization statistics, and the service exposes the valid-pixel count. The stronger existing all-band validity mask, numerically stable streaming statistics, bounded windows, locked model loading, atomic output and cleanup were retained. The duplicate root-level CNN module was functionally equivalent to the existing backend model, and the checkpoint blob was identical; the canonical backend copies alone are retained.
+
+Alphia's [GPU and raster stress-test report](../backend/BENCHMARK_REPORT.md) records the following on her original branch (not an independent rerun of the reconciled code):
+
+| Check | Reported result |
+|---|---|
+| Apple M5 MPS with CPU fallback, Salinas 512 × 217 × 204 | 111,104 pixels, 331.71 s |
+| CPU/MPS output agreement | 100%, not ground-truth accuracy |
+| MPS memory after inference | Approximately 1132.73 MB, not peak memory |
+| NoData fixture | 111,004 valid predictions; 100 NoData pixels preserved |
+| Dense synthetic stress test, 1024 × 434 × 204 | Approximately 173 MB; all 444,416 pixels classified in 1337.32 s |
+
+Independent integrated-revision validation: 48/48 backend tests passed on CPU (including trained-checkpoint API parity and device configuration tests), with dependency consistency verified via pip check. The added RGB 40-image API runner is included; Alphia's commit does not include a new results CSV, and this reconciliation does not claim a new 40-image evaluation.
+
+MPS uses CPU fallback for unsupported operations; the supplied timings are not native GPU-only results. The remaining evaluation gaps are a real, dense multi-GB raster and large HTTP upload; final accelerator rerun (MPS/CUDA); independent spatial generalization; and actual disease-labelled hyperspectral/temporal forecasting validation. The Salinas classifier still predicts crop/land-cover categories, and the GIS risk demonstration must not be represented as a validated disease forecast.
