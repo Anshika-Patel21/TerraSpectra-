@@ -169,7 +169,7 @@ All prediction and raster upload routes use multipart form field `file`. The hyp
 
 | Test | Result |
 |---|---|
-| Backend regression and API tests (including trained-checkpoint parity) | 43/43 passed |
+| Backend regression and API tests (including trained-checkpoint parity) | 48/48 passed |
 | System acceptance tests | 10/10 passed |
 | Raster validation tests | 5/5 passed |
 | Satellite basemap regression tests | 5/5 passed |
@@ -218,7 +218,7 @@ The RGB API test subset is not an independent external validation dataset. The s
 - Historical records represent inspection dates rather than satellite acquisition dates.
 - Historical records are stored locally in the browser; comparison of band indices is exploratory and requires compatible calibration and wavelengths.
 - Raster uploads currently have a 50 MiB frontend limit; full-raster interactive classification additionally limits inputs to 262,144 pixels. The classification overlay requires a north-up EPSG:4326 raster.
-- A 2.269 GiB synthetic raster with 64 valid pixels was processed on CPU using bounded windows. Dense multi-GB inference throughput, multi-GB HTTP uploads, GPU performance and external validation remain unverified. The TIFF API copy limit is 8 GiB; frontend limits remain unchanged.
+- A 2.269 GiB synthetic raster with 64 valid pixels was processed on CPU using bounded windows. Alphia separately reported Apple MPS inference with CPU fallback and a dense 173 MB synthetic stress test; see [benchmark report](backend/BENCHMARK_REPORT.md). The integrated revision passed CPU regression tests but has not been rerun on Apple MPS or CUDA. Real dense multi-GB inference, multi-GB HTTP uploads, spatially independent validation and disease forecasting remain unverified. The TIFF API copy limit is 8 GiB; frontend limits remain unchanged.
 - Satellite imagery and terrain availability depend on external services; production licensing and live geographic coverage require verification.
 - Fresh-environment dependency installation requires independent verification.
 

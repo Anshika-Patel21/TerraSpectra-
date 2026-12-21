@@ -135,6 +135,12 @@ class TestTrainedModelParity(unittest.TestCase):
         content, data = fixture()
         coords = [(r, c) for r in range(7) for c in range(11)]
         original = main.hybrid_adapter.predict_pixels(np.moveaxis(data, 0, -1), coords, batch_size=4)
+        cube = np.moveaxis(data, 0, -1)
+        stats = (cube.mean(axis=(0, 1), keepdims=True),
+                 cube.std(axis=(0, 1), keepdims=True))
+        with_stats = main.hybrid_adapter.predict_pixels(
+            cube, coords[:3], batch_size=4, normalization_stats=stats)
+        self.assertEqual(with_stats, original[:3])
         expected = np.asarray([x["dataset_class_id"] for x in original]).reshape(7, 11)
         with TestClient(main.app) as client:
             response = client.post("/predict-raster?tile_size=3&batch_size=4",

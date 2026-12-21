@@ -78,6 +78,7 @@ class TestRasterPrediction(unittest.TestCase):
                                            atol=2e-6, rtol=2e-6)
                 index += 1
         self.assertEqual(index, int(valid.sum()))
+        self.assertEqual(result["valid_pixels"], index)
         self.assertEqual(result["predicted_pixels"], index)
         self.assertEqual(result["nodata_pixels"], valid.size-index)
         self.assertEqual(adapter.loaded, 1)
