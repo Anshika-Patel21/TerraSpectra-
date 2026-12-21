@@ -32,13 +32,14 @@ Anshika Patel - Frontend Development, GIS Visualization and System Integration.
 
 ## GIS Implementation
 
-The dashboard supports three visualization modes:
+The dashboard supports four visualization modes:
 
 1. Risk Heatmap: Demonstration crop risk polygons with filtering and zone selection.
 2. Raster Validation: Visualization of 16 extracted GeoTIFF tile boundaries.
 3. Uploaded Raster: Dynamic geographic boundaries derived from uploaded raster metadata.
+4. Crop Classification: The trained hybrid model’s returned single-band GeoTIFF, colorized by Salinas class ID and aligned with its geographic footprint.
 
-Street and satellite basemaps preserve interactive polygon overlays.
+Street and satellite basemaps preserve interactive polygon overlays and the native classification image layer.
 
 - **2D View / 3D Perspective**: overhead and 55-degree tilted camera presets.
 - **Enable 3D Terrain**: loads an actual elevation mesh (Terrarium DEM), with MapLibre-native polygon layers draped over terrain. Flat views continue to use Deck.gl overlays. The elevation toggle is independent of disease and raster analysis.
@@ -59,6 +60,16 @@ Uploaded raster coverage is estimated in acres using geographic bounding-box coo
 
 Shared validation prevents unsupported CRS, missing georeferencing and invalid geographic boundaries from being displayed on the map.
 
+## Full Raster Crop Classification
+
+1. In AI Disease Detection, select a Salinas-compatible 204-band TIFF/GeoTIFF (up to 50 MiB) and click **Inspect Raster**.
+2. Click **Classify full raster**. The frontend sends the original file to `POST /predict-raster?batch_size=32`. Use a backend containing Alphia's full raster endpoint. Running inference may take several minutes on CPU; cancelling the browser request does not guarantee server cancellation.
+3. The returned single-band GeoTIFF is decoded locally with GeoTIFF.js and checked for matching dimensions and valid class IDs (1–16, 0 for nodata). The categorical preview, counts and percentages represent the returned model output.
+4. Download the original classification GeoTIFF, or choose **View classification on GIS Map** for a north-up EPSG:4326 raster. The overlay uses the verified bounds and nearest-neighbor class colors, with a pixel class/row/column tooltip.
+5. For other coordinate systems or rotated rasters, the preview and GeoTIFF download remain available, but the GIS overlay is disabled. The current interactive input limit is 262,144 pixels and each dimension must be at least five pixels. The result remains in memory during the browser session; it is not saved to inspection history.
+
+The model predicts Salinas crops/land cover, not chemical stress or disease. An arbitrary 204-band raster may not be spectrally compatible with the trained model. The interactive limit is not a backend memory or GPU throughput guarantee.
+
 ## Hyperspectral Crop Classification
 
 - Upload a non-empty MATLAB (.mat) cube, up to 150 MiB.
@@ -67,7 +78,7 @@ Shared validation prevents unsupported CRS, missing georeferencing and invalid g
 - Display the predicted Salinas class, dataset class ID, confidence, input dimensions, selected coordinates and model name.
 - Show API errors for invalid inputs, unavailable backend and missing hybrid checkpoint. Disable controls while a request is in progress.
 
-This is a crop and land-cover classifier, independent of the GeoTIFF inspection workflow. Pixel indices are not geographic coordinates, and returned confidence is not model accuracy. The trained hybrid checkpoint is included and the interface has been verified against real labelled Salinas data.
+The MATLAB classifier operates on a selected pixel; the full-raster GeoTIFF workflow uses the same trained hybrid model for multiple pixels. Pixel indices are not geographic coordinates, and returned confidence is not model accuracy. The trained hybrid checkpoint is included and the interface has been verified against real labelled Salinas data.
 
 ## Hyperspectral PCA Analysis
 
@@ -94,6 +105,7 @@ Records represent inspection timestamps, not satellite acquisition dates. Matchi
 | GET /health | Backend availability indicator |
 | POST /predict | RGB image disease classification |
 | POST /inspect-raster | Raster metadata and spectral analysis |
+| POST /predict-raster | Full raster crop classification; downloads a georeferenced class-ID TIFF |
 | POST /predict-hyperspectral | Standalone 204-band pixel classification |
 | POST /predict-hyperspectral-hybrid | Hybrid classification; trained checkpoint required |
 | POST /reduce-hyperspectral-pca | PCA shape and explained-variance statistics |
@@ -139,7 +151,9 @@ npm.cmd run build
 | ImagePrediction.jsx | RGB classification interface |
 | HyperspectralPrediction.jsx | MATLAB cube upload, model selection and hyperspectral classification |
 | HyperspectralPrediction.css | Hyperspectral classification panel styling |
-| RasterUpload.jsx | GeoTIFF upload and metadata display |
+| RasterUpload.jsx | GeoTIFF inspection and full raster classification request |
+| RasterClassificationResult.jsx | Categorical preview, class legend, download and GIS navigation |
+| utils/rasterClassification.js | GeoTIFF decoding, palette, coordinate picking and native overlay |
 | SpectralProfile.jsx | Spectral visualization and outlier detection |
 | HistoricalTimeline.jsx | Historical inspection navigation |
 | SpectralComparison.jsx | Paired band-mean visualization |
@@ -168,7 +182,7 @@ npm.cmd run build
 
 ### Additional frontend verification
 
-- 13 automated tests cover camera presets, terrain source and overlay lifecycle, PCA input/response validation and historical profile comparison.
+- 18 automated tests cover camera presets, terrain source and overlay lifecycle, PCA input/response validation, historical profile comparison, raster classification limits, palette, geographic picking and overlay lifecycle.
 - Fresh frontend dependency installation (`npm ci --ignore-scripts`), ESLint and production build passed.
 - Browser smoke checks use deterministic street/satellite/DEM tile fixtures and two mocked inspection responses. PCA uses the actual integrated route and PCA service with a generated 16 × 16 × 204 cube in an isolated FastAPI test server (no model adapters loaded). This is not a real Salinas accuracy or live imagery coverage test.
 - Run a deployment-specific check using live imagery/DEM tiles and your real dataset. See the checklist below.
@@ -180,6 +194,13 @@ npm.cmd run build
 3. Run PCA with `Salinas_corrected.mat` and 30 components against the latest integrated backend; verify 512 × 217 × 204 to 512 × 217 × 30, actual explained variance and invalid input handling.
 4. Inspect two compatible GeoTIFFs and compare their profiles in Historical Data; confirm correct legends and differences. Reload to check history persists.
 5. Check both themes, smaller viewport sizes, and failure handling for unavailable backend/DEM.
+
+## Full raster integration verification — December 21, 2026
+
+- Frontend lint, production build and 18/18 automated frontend tests passed.
+- Independent Linux end-to-end test with the actual trained hybrid checkpoint and Alphia's published endpoint: synthetic north-up EPSG:4326 GeoTIFF, 8 × 8 pixels, 204 bands, HTTP 200.
+- The downloaded TIFF preserved the dimensions, CRS and affine transform, and contained 64 valid class IDs. The browser displayed the decoded output, class counts, per-pixel tooltip and downloadable original TIFF; switching to the sample risk layer and back passed. The street background was a deterministic test style; crop classifications were actual API output, not mocked.
+- The test verifies functionality, not crop accuracy, real-scene geolocation, multi-GB processing, or GPU throughput.
 
 ## Current Limitations
 

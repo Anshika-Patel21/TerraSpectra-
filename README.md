@@ -29,6 +29,7 @@ The current integrated prototype combines RGB grapevine disease classification, 
 - Sampled spectral band statistics.
 - PCA dimensionality reduction with explained-variance summaries for MATLAB cubes.
 - Raster tiling and stitching functionality.
+- Full-raster hybrid crop classification returning a georeferenced class-ID TIFF.
 
 ### Frontend and GIS
 - Interactive React dashboard with six navigation sections.
@@ -39,6 +40,7 @@ The current integrated prototype combines RGB grapevine disease classification, 
 - Hyperspectral GeoTIFF upload and metadata inspection.
 - MATLAB (.mat) cube upload, pixel row/column inputs, model selection and classification results.
 - Dynamic uploaded raster boundary visualization.
+- Full raster crop classification preview, TIFF download and georeferenced categorical GIS layer (independent of sample risk).
 - Estimated geographic coverage in acres.
 - Spectral profile visualization and exploratory outlier detection.
 - Historical raster inspection timeline with local browser persistence and paired spectral-profile comparison.
@@ -214,7 +216,7 @@ The RGB API test subset is not an independent external validation dataset. The s
 - Acreage represents estimated bounding-box coverage, not disease-affected area.
 - Historical records represent inspection dates rather than satellite acquisition dates.
 - Historical records are stored locally in the browser; comparison of band indices is exploratory and requires compatible calibration and wavelengths.
-- Raster uploads currently have a 50 MiB frontend limit.
+- Raster uploads currently have a 50 MiB frontend limit; full-raster interactive classification additionally limits inputs to 262,144 pixels. The classification overlay requires a north-up EPSG:4326 raster.
 - Multi-GB raster processing and GPU inference performance require further validation.
 - Satellite imagery and terrain availability depend on external services; production licensing and live geographic coverage require verification.
 - Fresh-environment dependency installation requires independent verification.

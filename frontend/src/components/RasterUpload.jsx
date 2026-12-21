@@ -1,5 +1,7 @@
 import { canViewRaster, getRasterMapError } from '../utils/rasterValidation'
 import SpectralProfile from './SpectralProfile'
+import RasterClassificationResult from './RasterClassificationResult'
+import { decodeClassification, getClassificationInputError } from '../utils/rasterClassification'
 import { useState, useRef, useEffect } from 'react'
 import './ImagePrediction.css'
 
@@ -8,11 +10,14 @@ const API_BASE_URL = (
   'http://localhost:8000'
 ).replace(/\/+$/, '')
 
-function RasterUpload({ onViewMap, onInspection }) {
+function RasterUpload({ onViewMap, onInspection, onClassification, onViewClassification }) {
   const [file, setFile] = useState(null)
   const [error, setError] = useState('')
   const [metadata, setMetadata] = useState(null)
   const [loading, setLoading] = useState(false)
+  const [classifying, setClassifying] = useState(false)
+  const [classification, setClassification] = useState(null)
+  const [classificationError, setClassificationError] = useState('')
   const requestRef = useRef(null)
 
   useEffect(() => {
@@ -25,6 +30,8 @@ function RasterUpload({ onViewMap, onInspection }) {
     setFile(null)
     setError('')
     setMetadata(null)
+    setClassification(null)
+    setClassificationError('')
 
     if (!selected) return
 
@@ -50,11 +57,13 @@ function RasterUpload({ onViewMap, onInspection }) {
   }
 
   const handleInspect = async () => {
-    if (!file || loading) return
+    if (!file || loading || classifying) return
 
     setLoading(true)
     setError('')
     setMetadata(null)
+    setClassification(null)
+    setClassificationError('')
 
     const controller = new AbortController()
     requestRef.current = controller
@@ -118,18 +127,63 @@ function RasterUpload({ onViewMap, onInspection }) {
     }
   }
 
+  const inputError = getClassificationInputError(metadata)
+
+  const handleClassification = async () => {
+    if (!file || loading || classifying || inputError) return
+    setClassifying(true)
+    setClassificationError('')
+    setClassification(null)
+    const controller = new AbortController()
+    requestRef.current = controller
+    try {
+      const formData = new FormData()
+      formData.append('file', file)
+      const response = await fetch(`${API_BASE_URL}/predict-raster?batch_size=32`, {
+        method: 'POST', body: formData, signal: controller.signal,
+      })
+      if (!response.ok) {
+        const data = await response.json().catch(() => null)
+        throw new Error(response.status === 404
+          ? 'Raster prediction API is not available. Start a backend version that includes /predict-raster.'
+          : typeof data?.detail === 'string' ? data.detail : `Raster classification failed (${response.status}).`)
+      }
+      const result = await decodeClassification(await response.blob(), { ...metadata, filename: file.name })
+      if (controller.signal.aborted) return
+      setClassification(result)
+      onClassification?.(result)
+    } catch (err) {
+      if (controller.signal.aborted) return
+      setClassificationError(err instanceof TypeError
+        ? 'Unable to connect to the raster prediction API.'
+        : err.message || 'Unable to decode the classification GeoTIFF.')
+    } finally {
+      if (requestRef.current === controller) {
+        requestRef.current = null
+        if (!controller.signal.aborted) setClassifying(false)
+      }
+    }
+  }
+
+  const cancelClassification = () => {
+    requestRef.current?.abort()
+    requestRef.current = null
+    setClassifying(false)
+    setClassificationError('Request cancelled in the browser. Server inference may still be finishing.')
+  }
+
   return (
     <section className="prediction-container">
       <div className="prediction-upload-card">
         <h2>Hyperspectral Raster Upload</h2>
 
-        <p>Upload a TIFF or GeoTIFF for spectral and spatial inspection.</p>
+        <p>Upload a TIFF or GeoTIFF for spectral inspection and 204-band crop classification.</p>
 
         <input
           type="file"
           accept=".tif,.tiff"
           onChange={handleFileChange}
-          disabled={loading}
+          disabled={loading || classifying}
           aria-label="Select raster file"
         />
 
@@ -144,7 +198,7 @@ function RasterUpload({ onViewMap, onInspection }) {
         <button
           type="button"
           onClick={handleInspect}
-          disabled={!file || loading}
+          disabled={!file || loading || classifying}
         >
           {loading ? 'Inspecting Raster...' : 'Inspect Raster'}
         </button>
@@ -155,10 +209,23 @@ function RasterUpload({ onViewMap, onInspection }) {
           </p>
         )}
 
-        <p className="forecast-note">
-          Metadata inspection only. Hyperspectral disease
-          prediction is not yet available.
-        </p>
+        {metadata && (
+          <div className="crop-class-input-actions">
+            <h3>Full raster crop classification</h3>
+            <p>Runs the trained hybrid model over the inspected raster. Requires Salinas-compatible 204-band data. CPU inference may take several minutes.</p>
+            <button type="button" onClick={handleClassification}
+              disabled={loading || classifying || Boolean(inputError)}>
+              {classifying ? 'Classifying raster…' : 'Classify full raster'}
+            </button>
+            {inputError && <p>{inputError}</p>}
+            {classifying && <>
+              <p role="status">Waiting for the server to return the classification GeoTIFF.</p>
+              <button className="crop-class-cancel" type="button" onClick={cancelClassification}>Cancel request</button>
+            </>}
+            {classificationError && <p className="prediction-error" role="alert">{classificationError}</p>}
+          </div>
+        )}
+        <p className="forecast-note">Raster inspection and crop classification are not disease forecasting.</p>
       </div>
 
       {metadata && (
@@ -210,7 +277,8 @@ function RasterUpload({ onViewMap, onInspection }) {
           <p>Bottom: {metadata.bounds?.bottom ?? 'Unknown'}</p>
         </div>
       )}
-          {metadata?.spectral_profile && (
+      {classification && <RasterClassificationResult result={classification} onViewMap={onViewClassification} />}
+      {metadata?.spectral_profile && (
         <SpectralProfile
           profile={metadata.spectral_profile}
           sampling={metadata.spectral_sampling}
