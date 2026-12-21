@@ -3,6 +3,7 @@ import torch
 import torch.nn.functional as F
 
 from pathlib import Path
+from threading import Lock
 from scipy.io import loadmat
 
 from models.hyperspectral_hybrid import Hybrid3DCNNDeiT
@@ -68,6 +69,7 @@ class HyperspectralHybridAdapter:
         )
 
         self.model = None
+        self._load_lock = Lock()
 
         self.patch_size = 9
         self.spectral_bands = 204
@@ -95,6 +97,10 @@ class HyperspectralHybridAdapter:
         print("Device:", self.device)
 
     def load_model(self):
+        with self._load_lock:
+            self._load_model()
+
+    def _load_model(self):
 
         if self.model is not None:
             return
@@ -326,3 +332,21 @@ class HyperspectralHybridAdapter:
                     })
 
         return results
+
+    def predict_patch_classes(self, patches):
+        """Classify pre-standardized B x 204 x 9 x 9 patches without a new
+        normalization pass. Return Salinas class IDs, not disease labels."""
+        self.load_model()
+        patches = np.asarray(patches, dtype=np.float32)
+        if (patches.ndim != 4
+                or patches.shape[1:] != (self.spectral_bands, self.patch_size, self.patch_size)
+                or not len(patches)):
+            raise ValueError("Invalid normalized patch batch shape.")
+        if not np.isfinite(patches).all():
+            raise ValueError("Normalized patch batch contains invalid values.")
+        with torch.inference_mode():
+            batch = torch.from_numpy(np.ascontiguousarray(patches)).unsqueeze(1)
+            logits = self.model(batch.to(self.device))
+            if not torch.isfinite(logits).all().item():
+                raise RuntimeError("Hybrid model returned nonfinite logits.")
+            return (logits.argmax(dim=1) + 1).cpu().numpy()

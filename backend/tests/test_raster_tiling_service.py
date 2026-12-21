@@ -113,6 +113,19 @@ class TestRasterTilingService(unittest.TestCase):
                 "EPSG:4326"
             )
 
+    def test_subwindow_copy_and_dataset_mask(self):
+        from unittest.mock import patch
+        mask = np.full((10, 10), 255, dtype="uint8")
+        mask[1:3, 2:4] = 0
+        with rasterio.open(self.raster_path, "r+") as src:
+            src.write_mask(mask)
+        with patch("app.services.raster_tiling_service.MAX_COPY_SIDE", 2):
+            paths = tile_raster(self.raster_path, self.tiles_dir, tile_size=4)
+        with rasterio.open(paths[0]) as src:
+            np.testing.assert_array_equal(src.read(), self.original_data[:, :4, :4])
+            np.testing.assert_array_equal(src.dataset_mask(), mask[:4, :4])
+        self.assertFalse(Path(paths[0] + ".msk").exists())
+
     def test_invalid_tile_size(self):
         with self.assertRaises(ValueError):
             tile_raster(
